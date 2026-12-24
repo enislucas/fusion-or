@@ -103,7 +103,7 @@ input[type=radio],input[type=checkbox]{accent-color:var(--ink)}
 input.t.w{width:min(100%,620px)}.nc{display:inline-flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.nc label{display:inline-flex;align-items:center;gap:7px}.nc input.cell{width:92px}.nc input.cell.w{width:150px}
 .choice{display:flex;flex-wrap:wrap;gap:6px 22px}.choice.col{flex-direction:column;gap:8px}.choice label{margin:0;padding:3px 0}
 textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size:15px;line-height:1.5;padding:12px 14px;tab-size:2}.runrow button{border-color:rgba(36,34,31,.17)!important;color:var(--ink)!important}.con .rout{margin:8px 0}
-.rcode.mine{margin:6px 0}.why{margin:4px 0 6px}
+.rcode.mine{margin:6px 0}.why{margin:4px 0 6px}.tip{margin:6px 0;padding:8px 12px;background:#eef1e6;border-radius:10px}
 @media (max-width:560px){textarea.code,input.t,input.cell{font-size:16px}}
 }
 </style>
@@ -2073,6 +2073,7 @@ function rngFrom(seed) {
   r.int = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
   r.nz = (lo, hi) => { let v; do v = r.int(lo, hi); while (v === 0); return v; };
   r.pick = arr => arr[Math.floor(r() * arr.length)];
+  r.at = () => a; // rngFrom(r.at()) goes on from here: a question can be written again
   return r;
 }
 
@@ -2553,10 +2554,55 @@ const LESSONS = PACK ? PACK.LESSONS : ['', 'Linear systems, row reduction and sp
 const famsThrough = L => BANK.filter(f => f.lesson <= L);
 const QUOTA = { SYS: 2, MAT: 3, DET: 2, MAP: 2, SUB: 2, EIG: 2, ORT: 2, TF: 1 };
 const MOCK_THROUGH = PACK ? PACK.THROUGH : 6; // the two diagnostic mocks are fixed: lessons 1 to 6, the lessons taught by 14 Dec 2026
+const made = (f, r, through) => { const st = r.at(); return Object.assign(f.gen(r, { through }), { st, thr: through }); }; // st: the same question can be written again (tips)
+/* ---------- what a wrong answer does show ----------
+   For every wrong part a sentence, or ''. The score stays. Two things are looked for:
+   1. the answer is exactly right when ONE number of the question is another one (3.5% for 2.5%): the question is written again with
+      every other value its generator knows (and the values between them), and kept when only that number in the text differs. Said
+      only when the wrong parts have enough digits that it cannot be chance. When two numbers explain it, the one that stands in the
+      question before (it.prev) wins; without that both are named, and with three or more none;
+   2. a later part follows from the student's own wrong earlier part (steps with `from`, in the pack). */
+const NUMS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g, empty = raw => /^[\s;?.\-−]*$/.test(String(raw ?? ''));
+function others(it) { // the same question with one number changed: [{ from, to, unit, steps }]
+  const f = BANK.find(x => x.id === it.fam), T = []; if (!f || it.st == null) return [];
+  const play = (u, m) => { let i = -1; const next = (n, a) => { i++; if (u && i >= u.length) throw 0; const x = u ? u[i] : m(); if (!u) T.push({ u: x, n, a }); return x; }, r = () => next(0);
+    r.int = (lo, hi) => lo + Math.floor(next(hi - lo + 1) * (hi - lo + 1)); r.nz = (lo, hi) => { let v; do v = r.int(lo, hi); while (v === 0); return v; }; r.pick = a => { const x = next(a.length, a); return typeof x === 'object' ? x.v : a[Math.floor(x * a.length)]; }; r.at = () => 0; return r; };
+  const between = a => { if (!a || a.length < 3 || !a.every(x => typeof x === 'number' && x > 0)) return []; const g = a.every(Number.isInteger) ? 1 : 0.5, o = []; for (let x = g; x <= 1.5 * Math.max(...a) && o.length < 60; x += g) if (!a.includes(x)) o.push({ v: x }); return o; }; // a rate of 3.5% where the list has 3 and 4
+  const text = q => q.html + '\u0001' + q.steps.map(s => s.label).join('\u0001'), t0 = Date.now(), out = [], seen = new Set();
+  const q0 = f.gen(play(null, rngFrom(it.st)), { through: it.thr }), h0 = text(q0); if (q0.html !== it.html) return []; const a0 = h0.match(NUMS) || [], sk = h0.replace(NUMS, '#');
+  for (let k = 0; k < T.length; k++) { const n = T[k].n, was = Math.floor(T[k].u * n); if (n < 2) continue;
+    for (const alt of [...Array(Math.min(n, 120)).keys()].filter(j => j !== was).map(j => (j + 0.5) / n).concat(between(T[k].a))) { if (Date.now() - t0 > (out.length ? 300 : 150)) return out; let q; try { q = f.gen(play(T.map((x, i) => (i === k ? alt : x.u))), { through: it.thr }); } catch (e) { continue; }
+      const h = text(q); if (h === h0 || h.replace(NUMS, '#') !== sk) continue; const a = h.match(NUMS), d = a.map((x, i) => (x === a0[i] ? -1 : i)).filter(i => i >= 0), pair = i => a0[i] + '>' + a[i]; if (!d.length || new Set(d.map(pair)).size > 1 || seen.has(pair(d[0]))) continue;
+      seen.add(pair(d[0])); let at = 0, m, c = 0; const re = new RegExp(NUMS.source, 'g'); while ((m = re.exec(h0))) if (c++ === d[0]) { at = m.index + m[0].length; break; }
+      const unit = (h0.slice(at).match(/^(%| (?:euro|years|hours|units|kg|minutes)\b)/) || [''])[0]; out.push({ from: a0[d[0]] + unit, to: a[d[0]] + unit, steps: q.steps }); } }
+  return out;
+}
+/* how much a wrong answer tells: the digits of the parts that are not what they should be (2625 has 4, 21000 has 3) */
+const digits = (s, raw) => { const w = String(raw).split(';'), one = x => (x.match(/\d[\d.,]*/g) || []).map(y => { const z = y.replace(/[.,]/g, '').replace(/^0+/, ''), c = z.replace(/0+$/, ''); return c.length + (z.length > c.length ? 1 : 0); }).reduce((a, b) => a + b, 0);
+  return w.map((x, i) => { const y = keyOf(s).split(';')[i]; return w.length > 1 && y !== undefined && Math.abs(parseNum(x) - parseNum(y)) < 1e-6 ? 0 : one(x); }).reduce((a, b) => a + b, 0); };
+function tips(it) {
+  const S = it.steps, out = S.map(() => ''), L = i => `(${'abcdefgh'[i]})`, told = i => { try { const K = KIND(S[i]); return K && K.told ? K.told(S[i], it.raws[i]) : null; } catch (e) { return null; } };
+  const bad = S.map((s, i) => !it.results[i] && !empty(it.raws[i])); if (!bad.some(Boolean)) return out;
+  try { // 2. going on correctly
+    S.forEach((s, j) => { if (!bad[j] || !s.from || !KIND(s) || !KIND(s).fits || !bad.slice(0, j).some(Boolean)) return; const used = new Set(), v = S.slice(0, j).map((_, i) => told(i));
+      let e; try { e = s.from(new Proxy(v, { get: (a, k) => { if (/^\d+$/.test(String(k))) used.add(+k); return a[k]; } })); } catch (x) { return; } const w = [...used].filter(i => bad[i]).sort(); if (!w.length || e == null) return; if (!Array.isArray(e) || s.type === 'cells' && !Array.isArray(e[0])) e = [e]; // one value, or a list of ways
+      if (e.some(x => x != null && KIND(s).fits(s, it.raws[j], x))) out[j] = `This fits your own answer to ${w.map(L).join(' and ')}: from there you went on correctly. It is one mistake, not two.`; });
+  } catch (e) {}
+  try { // 1. one other number
+    const can = S.map((s, i) => bad[i] && s.type !== 'choice' && s.type !== 'fx' && s.type !== 'con' && !(KIND(s) && KIND(s).input === 'code')); if (!can.some(Boolean)) return out;
+    const V = others(it).map(v => ({ ...v, hit: S.map((s, i) => can[i] && checkStep(v.steps[i], it.raws[i])) })).filter(v => v.hit.some(Boolean) && !S.some((s, i) => it.results[i] && !empty(it.raws[i]) && s.type !== 'choice' && !checkStep(v.steps[i], it.raws[i])));
+    const n = v => v.hit.reduce((a, h, i) => a + (h ? digits(S[i], it.raws[i]) : 0), 0), top = Math.max(0, ...V.map(n)); let best = V.filter(v => n(v) === top); if (top < 4 || !best.length) return out;
+    const had = v => it.prev && (' ' + String(it.prev).replace(/<[^>]+>/g, '')).match(new RegExp('[^\\d.,]' + v.to.replace(/[.%]/g, '\\$&') + '(?![\\d]|[.,]\\d)')), known = best.filter(had); if (known.length === 1) best = known; if (best.length > 2) return out;
+    const h = best[0].hit.map((x, i) => (x ? i : -1)).filter(i => i >= 0), W = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+    h.forEach((i, k) => { out[i] = k ? `This comes from the same number. It is one mistake, not ${W[h.length]}.` : `Your method is good, one number is not: this is exactly the answer with ${best.map(v => `${v.to} instead of ${v.from}`).join(', or with ')}.${known.length === 1 ? ` The ${best[0].to} was in the question before.` : ''}`; });
+    if (one.length === 1 && top >= 4) { const v = one[0], h = v.hit.map((x, i) => (x ? i : -1)).filter(i => i >= 0); h.forEach((i, k) => { out[i] = k ? `This fits ${v.to} too. It is one mistake, not ${h.length}.` : `The method is good, one number is not: this is exactly the answer with ${v.to} instead of ${v.from}.`; }); }
+  } catch (e) {}
+  return out;
+}
 function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 /* two fixed mocks in course order; together they cover every question type taught so far (B first takes what A left out) */
 function fixedMocks(through = MOCK_THROUGH, seeds = [1, 2]) {
-  if (PACK) return PACK.MOCKS.map((ids, i) => { const r = rngFrom(PACK.seeds[i] * 1009 + 7); return ids.map(id => { const f = BANK.find(x => x.id === id); return Object.assign({ fam: f.id, topic: f.topic, name: f.name }, f.gen(r, { through })); }); });
+  if (PACK) return PACK.MOCKS.map((ids, i) => { const r = rngFrom(PACK.seeds[i] * 1009 + 7); return ids.map(id => { const f = BANK.find(x => x.id === id); return Object.assign({ fam: f.id, topic: f.topic, name: f.name }, made(f, r, through)); }); });
   const fams = famsThrough(through), seen = new Set();
   return seeds.map(seed => {
     const r = rngFrom(seed * 1009 + through), pick = [];
@@ -2565,7 +2611,7 @@ function fixedMocks(through = MOCK_THROUGH, seeds = [1, 2]) {
       pick.push(...shuffle(pool.filter(f => !seen.has(f.id)), r).concat(shuffle(pool.filter(f => seen.has(f.id)), r)).slice(0, q));
     }
     pick.forEach(f => seen.add(f.id));
-    return pick.map(f => Object.assign({ fam: f.id, topic: f.topic, name: f.name }, f.gen(r, { through })));
+    return pick.map(f => Object.assign({ fam: f.id, topic: f.topic, name: f.name }, made(f, r, through)));
   });
 }
 class Session {
@@ -2608,12 +2654,12 @@ class Session {
     if (!best) { this.recent = []; return relax < 2 ? this.select(relax + 1) : null; }
     this.recent.push(best.id); if (this.recent.length > Math.min(5, this.fams.length - 1)) this.recent.shift();
     const again = best.id in this.fix; this.due = this.due.filter(d => d.id !== best.id); this.asked[best.id] = (this.asked[best.id] || 0) + 1;
-    this.given++; return Object.assign(this.prep(best, best.gen(this.r, { through: this.through })), again ? { again: true } : {});
+    this.given++; return Object.assign(this.prep(best, made(best, this.r, this.through)), again ? { again: true } : {});
   }
   /* the same type with new numbers, right now (the student asked for it after a wrong answer); counts in the round */
   twin(item) {
     const f = this.fams.find(x => x.id === item.fam); if (!f || this.fixed || this.given >= this.n) return null;
-    this.given++; return Object.assign(this.prep(f, f.gen(this.r, { through: this.through })), { again: true, twin: true });
+    this.given++; return Object.assign(this.prep(f, made(f, this.r, this.through)), { again: true, twin: true });
   }
   next(lookahead = 0) {
     while (this.queue.length < 1 + lookahead) { const it = this.select(); if (!it) break; this.queue.push(it); }
@@ -2674,7 +2720,7 @@ function fixFrom(sessions, start) { // start: what the tutor saw going wrong in 
   return st;
 }
 
-const api = { rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, checkStep, keyOf, answerHtml, hintOf, mat,
+const api = { tips, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, checkStep, keyOf, answerHtml, hintOf, mat,
   TOPICS, BANK, TFBANK, IRT, pStep, infoStep, gradeOf, Ability, Session, LESSONS, famsThrough, fixedMocks, MOCK_THROUGH,
   defaultCalib, loadCalib, learnDifficulty, replayCalib, VERSION: '0.5.0', PACK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Fusion = api;
@@ -3229,7 +3275,7 @@ function submit() {
   if (!mayGo(raws)) return;
   const stop = cur.steps.map((s, i) => { try { return KT(s) && KT(s).hold ? KT(s).hold(s, raws[i]) : ''; } catch (e) { return ''; } }).find(Boolean); if (stop && !confirm(`${stop}\n\nSubmit anyway?`)) return; // Fusion itself cannot run this: say so before it counts
   const st0 = store.get(), ahead = front(st0, S.sid); if (ahead && ahead.sid === S.sid && ahead.answers.length > S.items.length) { alert('You went on with this at another device. Fusion goes on from there.'); save(h => { front(h, S.sid); }); return start(ahead.go, true); }
-  const secs = Math.round((Date.now() - t0) / 1000); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); persist();
+  const secs = Math.round((Date.now() - t0) / 1000); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); tipsOf(cur); persist();
   save(h => { const q = front(h, S.sid); if (q && q.answers.length === S.items.length - 1) { q.answers.push(Object.assign({ fam: cur.fam, raws, secs, ph: S.phq && S.phq.has(S.items.length) ? 1 : 0 }, cur.twin ? { tw: 1 } : {})); q.secs = (Date.now() - S.t00) / 1000; } });
   sendWork(cur, S.items.length);
   if (S.feedback === 'each') return feedback(cur);
@@ -3250,7 +3296,7 @@ const rightHtml = s => { let x = null; try { x = P && s.type === 'choice' ? esca
 /* a finished mock or round from her saved sessions, to look at it again (comments on her working can come later) */
 function itemOf(r, n) {
   const it = r.items[n], mk = NAMES.indexOf(r.kind) >= 0 ? MOCKS[NAMES.indexOf(r.kind)][n] : null, m = mk && mk.fam === it.fam ? mk : null;
-  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), whys: it.steps.map(s => s.why || ''),
+  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), whys: it.steps.map(s => s.why || ''), ...(it.steps.some(s => s.tip) ? { tips: it.steps.map(s => s.tip || '') } : {}), ...(m && it.html === m.html ? { st: m.st, thr: m.thr, full: m.steps, prev: (r.items[n - 1] || {}).html } : {}),
     steps: it.steps.map((s, k) => ({ ...(specOf(r, n, k) || {}), answerKey: s.answerKey, label: (it.labels || [])[k] || (m && m.steps[k] ? m.steps[k].label : '') })) };
 }
 const canLook = r => r.items && r.items.length && itemOf(r, 0).html, sidOf = r => r.sid || `${r.anon || anonId()}-${r.kind}-${String(r.finished).slice(0, 19)}`.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -3276,12 +3322,14 @@ function workUnder(items, sid, go, withPh) {
       if (a.length >= 3) return alert('There are 3 photos under this question already.'); const had = a.length; for (const f of fs.slice(0, 3 - had)) { try { a.push(await FusionHub.shrink(f)); } catch (x) { alert('This file is not a photo Fusion can read. Try a JPG or PNG.'); } } if (a.length === had) return;
       try { await FusionHub.idb.put(phKey(sid, k), a); } catch (x) { return alert('The photo could not be kept on this device. Try again.'); } withPh.add(k); sentAt[k] = FusionHub.now(); await sendWork(items[k - 1], k, sid, go); await paint(k); tries = 0; notes(); }; });
 }
+/* what a wrong answer does show (one other number, or a good step after a wrong one); worked out once, kept with the result */
+function tipsOf(it) { if (!it.tips) { if (!it.prev && S && S.items.includes(it)) it.prev = (S.items[S.items.indexOf(it) - 1] || {}).html; try { it.tips = F.tips(it.full ? { ...it, steps: it.full } : it); } catch (e) { it.tips = []; } } return it.tips; }
 function review(it, k) {
   return `<div class="card"><div class="eyebrow">Question ${k} · ${F.TOPICS[it.topic]} · ${it.results.filter(Boolean).length}/${it.results.length} right</div>
     <div class="qtext">${it.html}</div>
     ${it.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div>
       <div>${it.results[i] ? '<span class="ok">✓ right</span>' : '<span class="bad">✗ not right</span>'} &nbsp;${it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">you: ${escapeHtml(it.raws[i] || '(blank)')}</span>`}
-      ${it.results[i] ? '' : `${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
+      ${it.results[i] ? '' : `${tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : ''}${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
     <div class="sol"><b>Worked solution.</b> ${it.sol}</div><div class="wnote" data-wn="${k}"></div><div class="thq" data-ph="${k}"></div><div class="noprint" data-ap="${k}"></div></div>`;
 }
 function feedback(it) {
@@ -3304,7 +3352,7 @@ function finish() {
     started: startedAt, finished: new Date().toISOString(), profile: S.profile(), grade: sum.mid, lo: sum.lo, hi: sum.hi, pass: sum.pass,
     items: S.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, feel: it.feel || null, thetaAtSelect: +it.thetaAtSelect.toFixed(3),
       html: it.html, labels: it.steps.map(s => s.label), sol: it.sol,
-      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans } })) })) };
+      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans } })) })) };
   record.sid = S.sid; const ip0 = (front(h0, S.sid) || { answers: [] }).answers, withPh = new Set([...ip0.map((a, i) => (a.ph ? i + 1 : 0)).filter(Boolean), ...(S.phq || [])]); record.photoQs = [...withPh];
   save(h => { if (front(h, S.sid)) delete h.inprog; front(h); h.sessions = FusionMerge.put(h.sessions || [], record); if (S.go !== 'live') { h.mocks = h.mocks || {}; h.mocks[S.go] = { date: record.finished, right, steps }; } });
   const rows = Object.entries(sum.topics).filter(([, T]) => T.n).sort((a, b) => a[1].mastery - b[1].mastery);
