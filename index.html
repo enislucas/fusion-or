@@ -1,6 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+/* When the page cannot start (an old browser, a broken script): say so and tell the tutor, instead of an empty page.
+   Plain old JavaScript on purpose, in a script of its own at the top of the page: it must run where the rest does not.
+   Errors in a page that did start are reported by hubsync.js. */
+(function () {
+  var early = [], sent = false;
+  function clean(t) { return String(t || '').replace(/#[us]=[A-Za-z0-9_-]+/g, '#'); } // never a key or a personal link
+  window.addEventListener('error', function (e) { if (early.length < 5 && e.message) early.push(clean(e.message) + ' (line ' + (e.lineno || 0) + ':' + (e.colno || 0) + ')'); });
+  window.addEventListener('load', function () { setTimeout(function () {
+    var app = document.getElementById('app'); if (!app || app.innerHTML.replace(/\s/g, '')) return;
+    app.innerHTML = '<div class="card"><h2>Fusion could not start</h2><div>Your browser may be too old. Update it, or open your link in the newest Chrome, Edge, Firefox or Safari. Your work is safe.</div></div>';
+    tell();
+  }, 2500); });
+  function tell() {
+    if (sent) return; sent = true;
+    try {
+      var name = window.FUSION_APP || '', k = 'fusion.hub.' + name, s = {}, m = location.hash.match(/[#&]u=([A-Za-z0-9_-]{16,64})/), key;
+      try { s = JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) {}
+      key = m ? m[1] : s.key; if (!key) return;
+      var go = function (hub) {
+        if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(hub || '') && hub !== window.FUSION_HUB_URL) return;
+        var x = new XMLHttpRequest(); x.open('POST', hub + '/trouble'); x.setRequestHeader('content-type', 'application/json'); x.setRequestHeader('x-fusion-key', key); x.setRequestHeader('x-fusion-app', name);
+        x.send(JSON.stringify({ kind: 'start', msg: early.join(' | ') || 'the page stayed empty', ua: navigator.userAgent, at: new Date().toISOString() }));
+      };
+      if (window.FUSION_HUB_URL) return go(window.FUSION_HUB_URL);
+      var g = new XMLHttpRequest(); g.open('GET', 'https://gist.githubusercontent.com/enislucas/7898aee753b24818118310ce1db7f99d/raw/hub.txt?t=' + new Date().getTime());
+      g.onload = function () { go(g.status === 200 ? String(g.responseText).replace(/\s/g, '') : s.url); }; g.onerror = function () { go(s.url); }; g.send();
+    } catch (e) {}
+  }
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -1991,13 +2022,13 @@ textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size
   const valueAt = (f, vars, v) => X.parse(toLetters(f, vars), letters(vars))(Object.fromEntries(letters(vars).map((l, i) => [l, v[i]]))); // a typed formula in one point
   const slope = (f, vars, v, i, h = 0.25) => { const g = k => valueAt(f, vars, v.map((x, j) => (j === i ? x + k * h : x))); return (g(-2) - 8 * g(-1) + 8 * g(1) - g(2)) / (12 * h); }; // its partial derivative, exact up to degree 4
   const TYPES = {
-    val: { told: (s, raw) => X.number(raw)[0], fits: close, input: 'line', place: s => (s.dp != null ? 'a number' : 'a number, e.g. −3, 5/2 or 0.125'), shape: 'one number (or a short expression such as 5/2, sqrt(3))',
+    val: { unread: (s, raw) => (X.number(raw).some(Number.isFinite) ? '' : 'Fusion cannot read this as a number.'), told: (s, raw) => X.number(raw)[0], fits: close, input: 'line', place: s => (s.dp != null ? 'a number' : 'a number, e.g. −3, 5/2 or 0.125'), shape: 'one number (or a short expression such as 5/2, sqrt(3))',
       check: okVal, key: s => (s.dp != null ? s.ans.toFixed(s.dp) : (frac(s.ans) ? frac(s.ans).join('/').replace(/\/1$/, '') : s.ans.toFixed(6))), show: s => (s.show ? M(s.show) : s.dp != null ? (s.dp ? dec(s.ans, s.dp) : big(s.ans)) : shown(s.ans)) },
-    fx: { told: (s, raw) => { const f = String(raw).replace(/^.*=/, '').trim(); valueAt(f, s.vars, s.vars.map(() => 1.3)); return f; }, fits: (s, raw, e) => okFx({ ...s, ans: e }, raw), input: 'line', place: s => `a formula in ${s.vars.join(', ')}, e.g. ${s.vars.length > 1 ? `2${s.vars[0]} - ${s.vars[1]}^2` : `3${s.vars[0]}^2 - 1`}`, shape: s => `one formula in ${s.vars.join(', ')}, typed like 2${s.vars[0]}^2 - 3${s.vars[1] || s.vars[0]}`, wide: true, live: (s, raw) => reads(s, raw),
+    fx: { unread: (s, raw) => { const t = reads(s, raw); return /^Fusion reads/.test(t) ? '' : t; }, told: (s, raw) => { const f = String(raw).replace(/^.*=/, '').trim(); valueAt(f, s.vars, s.vars.map(() => 1.3)); return f; }, fits: (s, raw, e) => okFx({ ...s, ans: e }, raw), input: 'line', place: s => `a formula in ${s.vars.join(', ')}, e.g. ${s.vars.length > 1 ? `2${s.vars[0]} - ${s.vars[1]}^2` : `3${s.vars[0]}^2 - 1`}`, shape: s => `one formula in ${s.vars.join(', ')}, typed like 2${s.vars[0]}^2 - 3${s.vars[1] || s.vars[0]}`, wide: true, live: (s, raw) => reads(s, raw),
       check: okFx, key: s => s.ans, show: s => M(`$${s.show}$`) },
-    con: { input: 'line', place: s => (s.obj ? `e.g. 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]}` : `e.g. 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]} <= 10`), shape: s => (s.obj ? `one linear expression in ${s.vars.join(', ')}` : `one constraint in ${s.vars.join(', ')} with <=, >= or =, typed like 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]} <= 10`), wide: true, live: (s, raw) => readsCon(s, raw),
+    con: { unread: (s, raw) => { const t = readsCon(s, raw); return /^Fusion cannot/.test(t) ? t : ''; }, input: 'line', place: s => (s.obj ? `e.g. 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]}` : `e.g. 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]} <= 10`), shape: s => (s.obj ? `one linear expression in ${s.vars.join(', ')}` : `one constraint in ${s.vars.join(', ')} with <=, >= or =, typed like 3${s.vars[0]} + 2${s.vars[1] || s.vars[0]} <= 10`), wide: true, live: (s, raw) => readsCon(s, raw),
       check: (s, raw) => { let t = String(raw == null ? '' : raw); if (s.obj) t = plainObj(s, t); const c = constraint(t, s.vars); return !!c && [s.ans, ...(s.also || [])].some(a => sameCon(c, constraint(a, s.vars)) || (s.bin && !!c.rel && sameBin(c, constraint(a, s.vars)))); }, key: s => s.ans, show: s => M(`$${s.show}$`) },
-    cells: { told: (s, raw) => cellsOf(raw).map(x => X.number(x)[0]), fits: (s, raw, e) => { const v = cellsOf(raw); return s.up || s.any ? TYPES.cells.check({ ...s, ans: e }, raw) : v.length === e.length && v.every((x, i) => close(s, x, e[i])); }, input: 'cells', n: s => s.ans.length, names: s => s.names, shape: s => `${s.ans.length} numbers`,
+    cells: { unread: (s, raw) => (cellsOf(raw).every(x => /^[?.\-]*$/.test(x) || X.number(x).some(Number.isFinite)) ? '' : 'Fusion cannot read this as numbers.'), told: (s, raw) => cellsOf(raw).map(x => X.number(x)[0]), fits: (s, raw, e) => { const v = cellsOf(raw); return s.up || s.any ? TYPES.cells.check({ ...s, ans: e }, raw) : v.length === e.length && v.every((x, i) => close(s, x, e[i])); }, input: 'cells', n: s => s.ans.length, names: s => s.names, shape: s => `${s.ans.length} numbers`,
       check: (s, raw) => { const v = cellsOf(raw); if (v.length !== s.ans.length) return false; const ok = (a, i) => okVal({ ans: s.ans[i], dp: s.dp, tol: s.tol }, a);
         if (s.up) { const V = v.map(x => X.number(x)[0]); if (!V.every(Number.isFinite)) return false; const j = s.ans.findIndex(x => !near(x, 0)), k = V[j] / s.ans[j]; return Number.isFinite(k) && Math.abs(k) > 1e-9 && (s.up === 'any' || k > 0) && V.every((x, i) => Math.abs(x - k * s.ans[i]) < 2e-3 * Math.max(Math.abs(k), 1e-3)); }
         if (s.any) { const left = s.ans.map((_, i) => i); return v.every(x => { const h = left.findIndex(i => ok(x, i)); if (h < 0) return false; left.splice(h, 1); return true; }); } return v.every(ok); },
@@ -2180,7 +2211,8 @@ function mat(A, bar) {
 const col = v => mat(v.map(x => [x]));
 const vecTxt = v => '(' + v.map(show).join(', ') + ')';
 function parseNum(s) {
-  s = String(s == null ? '' : s).trim().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(',', '.');
+  s = String(s == null ? '' : s).trim().replace(/[−–]/g, '-'); const mix = s.match(/^([-+]?)(\d+)\s+(\d+)\/(\d+)$/); if (mix) return (mix[1] === '-' ? -1 : 1) * (+mix[2] + mix[3] / mix[4]); // 3 1/2 is three and a half
+  s = s.replace(/\s+/g, '').replace(',', '.');
   if (/^[-+]?(\d+\.?\d*|\.\d+)\/[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) { const [a, b] = s.split('/'); return +a / +b; }
   if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return +s;
   return NaN;
@@ -2724,7 +2756,14 @@ function fixFrom(sessions, start) { // start: what the tutor saw going wrong in 
   return st;
 }
 
-const api = { tips, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, checkStep, keyOf, answerHtml, hintOf, mat,
+/* what Fusion cannot read at all in a typed answer (so it cannot be right, whatever was meant): '' or why. Blank and "?" are no answer */
+function unread(s, raw) {
+  const t = String(raw == null ? '' : raw).trim(); if (!t || s.type === 'choice' || /^[\s;,?.\-]*$/.test(t)) return '';
+  const K = PACK && PACK.TYPES[s.type]; try { if (K) return K.unread ? K.unread(s, t) || '' : ''; } catch (e) { return 'Fusion stopped on this: ' + e.message; }
+  const z = t.replace(/\?/g, '0'); return (s.type === 'num' ? [parseNum(z)] : parseMat(z).flat()).every(Number.isFinite) ? '' : 'Fusion cannot read this as numbers.';
+}
+
+const api = { tips, unread, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, checkStep, keyOf, answerHtml, hintOf, mat,
   TOPICS, BANK, TFBANK, IRT, pStep, infoStep, gradeOf, Ability, Session, LESSONS, famsThrough, fixedMocks, MOCK_THROUGH,
   defaultCalib, loadCalib, learnDifficulty, replayCalib, VERSION: '0.5.0', PACK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Fusion = api;
@@ -2935,11 +2974,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function later() { if (!page || !key()) return; clearTimeout(timer); if (state === 'saved') status('saving'); timer = setTimeout(push, Math.max(1500, 5000 - (Date.now() - pushed))); } // while she types: at most every 5 seconds
   async function start(p) { // p = { get(), set(v), changed() }
-    page = p; if (!key()) { ready = true; opened(); return; } status('connecting'); await sync(); ready = true; opened(); flush();
+    page = p; if (!key()) { ready = true; opened(); return; } status('connecting'); await sync(); ready = true; opened(); flush(); tell();
   }
   async function sync() { if (!own()) return; try { if (await pull()) await push(); else status('saved'); } catch (e) { lost(e); retry = setTimeout(push, 60e3); } }
   const settled = (ms = 8000) => (ready ? Promise.resolve() : Promise.race([first, new Promise(r => setTimeout(r, ms))])); // before a new mock starts: the account was read once
-  const back = () => { if (page && key() && ready) { if (Date.now() - pulled > 10e3) pull().then(x => { if (x) push(); }).catch(lost); flush(); } };
+  const back = () => { if (page && key() && ready) { if (Date.now() - pulled > 10e3) pull().then(x => { if (x) push(); }).catch(lost); flush(); tell(); } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); else setTimeout(() => { if (timer) push(); }, 0); }); // after the page has kept its own last changes
   addEventListener('online', back);
 
@@ -2956,7 +2995,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         for (const k of (await idb.keys(`out:${me()}:`)).sort()) {
           const a = await idb.get(k); if (!a) continue; const { id, ...body } = a;
           const r = await call('/answer', { method: 'POST', body, timeout: 60000 });
-          if (r.status === 400) { await idb.put('bad:' + k.slice(4), a); await idb.delIf(k, id); } else if (r.status === 200) { did = true; await idb.delIf(k, id); } else fail = new Error('hub ' + r.status); // one that fails does not hold up the others
+          if (r.status === 400) { await idb.put('bad:' + k.slice(4), a); await idb.delIf(k, id); trouble('refused', { sid: a.sid, q: a.q, typed: [String(a.text || '')], photos: (a.photos || []).length, msg: r.j.error }); } else if (r.status === 200) { did = true; await idb.delIf(k, id); } else fail = new Error('hub ' + r.status); // one that fails does not hold up the others
         }
         if (fail) throw fail;
       } while (more || (await idb.keys(`out:${me()}:`)).length);
@@ -2982,7 +3021,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   const sig = a => a.map(p => { let h = 5381; for (let i = 0; i < p.length; i += 7) h = (h * 33 + p.charCodeAt(i)) >>> 0; return p.length.toString(36) + h.toString(36); }).join('.'); // the same photos, the same signature
 
-  root.FusionHub = { key, forget, now, on: f => fns.push(f), state: () => state, start, settled, later, answer, flush, waiting, refused, marks, photo, read, shrink, sig, idb, push };
+  /* ---------- reports for the night check: the page broke, or it could not read an answer. With what was typed, so that the tutor's
+     side can see what was meant. Only with a personal link, never in the student's way, kept here until the hub has it ---------- */
+  const EXPECTED = /^(offline|key|no key|no hub there|no answer|blocked|hub \d+|upload \d+)$|failed to fetch|load failed|networkerror|network connection was lost|aborted|ResizeObserver loop|not a picture/i;
+  const bare = t => { const k = key(); t = String(t == null ? '' : t).replace(/#[us]=[A-Za-z0-9_-]+/g, '#'); return k ? t.split(k).join('<key>') : t; }; // never a key or a personal link
+  const said = new Set(); let scene = null, telling = false, tellT = null;
+  function trouble(kind, x = {}) {
+    try {
+      if (!key()) return; const sign = JSON.stringify([kind, x]); if (said.has(sign) || said.size >= 40) return; said.add(sign); let at = {}; if (get().own !== false) try { at = (scene && scene()) || {}; } catch (e) {}
+      idb.put(`tr:${me()}:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, JSON.parse(bare(JSON.stringify({ kind, ...x, scene: at, at: new Date(now()).toISOString(), ua: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, v: (root.Fusion || root.FusionEngine || {}).VERSION })))).then(tell).catch(() => {});
+    } catch (e) {}
+  }
+  async function tell() {
+    if (telling || !key()) return; telling = true; clearTimeout(tellT); let left = false;
+    try { for (const k of (await idb.keys(`tr:${me()}:`)).sort()) { const t = await idb.get(k); if (!t) continue; const r = await call('/trouble', { method: 'POST', body: t }); if (r.status === 200 || r.status === 400) await idb.del(k); else left = true; } } catch (e) { left = true; } finally { telling = false; }
+    if (left) tellT = setTimeout(tell, 5 * 60e3);
+  }
+  const fault = (e, from) => { const m = String((e && e.message) || e || '').slice(0, 500), st = String((e && e.stack) || ''); if (!m || (e && e.name === 'AbortError') || EXPECTED.test(m) || /-extension:\/\//.test(st)) return; trouble('error', { msg: m, stack: st.slice(0, 1800), from }); };
+  addEventListener('error', e => { if (e.message && !/^Script error/.test(e.message)) fault(e.error || { message: e.message, stack: `${e.filename}:${e.lineno}:${e.colno}` }, 'page'); });
+  addEventListener('unhandledrejection', e => fault(e.reason, 'promise'));
+  const say0 = console.error.bind(console); console.error = (...a) => { say0(...a); const e = a.find(x => x instanceof Error); if (e) fault(e, 'caught'); }; // caught by the page, still worth knowing
+
+  root.FusionHub = { trouble, scene: f => { scene = f; }, key, forget, now, on: f => fns.push(f), state: () => state, start, settled, later, answer, flush, waiting, refused, marks, photo, read, shrink, sig, idb, push };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -3126,7 +3186,7 @@ function home() {
     <label><input type="radio" name="c" value="yes"> Yes, go ahead</label>&nbsp;&nbsp;
     <label><input type="radio" name="c" value="no"> No thanks</label></div>` : ''}
   <details class="foot" style="margin-top:28px"><summary>How does Fusion work?</summary>
-    <p>Every step you answer updates Fusion's picture of you, per topic. The bar at the top is your expected grade${U ? '' : ' on the lessons so far'}; the band shrinks as Fusion gets surer. Fusion live then picks the question that helps you most right now. A question you get wrong comes back with new numbers two questions later, and in later rounds, until you get it right twice in a row. ${FusionHub.key() ? 'Everything is saved in your Fusion account, so you can go on at any device with your link.' : 'Everything stays on this device.'}</p>
+    <p>Every step you answer updates Fusion's picture of you, per topic. The bar at the top is your expected grade${U ? '' : ' on the lessons so far'}; the band shrinks as Fusion gets surer. Fusion live then picks the question that helps you most right now. A question you get wrong comes back with new numbers two questions later, and in later rounds, until you get it right twice in a row. ${FusionHub.key() ? 'Everything is saved in your Fusion account, so you can go on at any device with your link. When something breaks here, or Fusion cannot read an answer, your tutor gets a report with what you typed.' : 'Everything stays on this device.'}</p>
     <p>${U ? U.typing : 'Type numbers or fractions (−3/2). Vectors and matrices have one box per entry.'} ${!U || U.pdf ? 'Prefer paper? <a href="mocks.pdf" download>Both mocks as one PDF</a>.' : ''}</p></details>
   <details class="foot"><summary>Settings (for ${TUTOR})</summary>
     <p>Fusion live uses: <select id="thr">${F.LESSONS.map((n, i) => (i ? `<option value="${i}" ${i === L ? 'selected' : ''}>${U ? U.unit : 'lesson'}s 1 to ${i} (${n})</option>` : '')).join('')}</select></p>
@@ -3182,7 +3242,7 @@ function packInput(s, i, K) {
 }
 /* Run: what the R console would show */
 function runCode(i) {
-  const s = cur.steps[i], box = $(`#con${i}`), v = $(`#app [data-s="${i}"]`).value; let r; try { r = KT(s).run(s, v); } catch (e) { r = { out: '', error: 'Fusion cannot run this.' }; }
+  const s = cur.steps[i], box = $(`#con${i}`), v = $(`#app [data-s="${i}"]`).value; let r; try { r = KT(s).run(s, v); } catch (e) { r = { out: '', error: 'Fusion cannot run this.' }; console.error(e); } if (r.error) notRead(i, v);
   box.innerHTML = (r.out ? `<pre class="rout">${escapeHtml(r.out)}</pre>` : '') + (r.svg || []).join('') + (r.error ? `<pre class="rout rerr">${escapeHtml(r.error)}</pre>` : '') + ((r.warn || []).length && !r.error ? `<div class="small mut">Warning: ${escapeHtml(r.warn.join('; '))}</div>` : '') + (r.quiet ? '<div class="small mut">No output: the result is stored. Add a line with its name to look at it.</div>' : '');
 }
 function inputFor(s, i) {
@@ -3223,7 +3283,7 @@ function nextQ() {
     <div class="row"><button id="sub">Submit</button>${S.go === 'live' && S.items.length ? '<button class="ghost" id="stop">Stop here</button>' : ''}</div></div>`;
   const it0 = cur, S0 = S, qn = S.items.length + 1, thq = async () => { const a = (await FusionHub.idb.get(phKey(S.sid, qn)).catch(() => null)) || [], box = $('#thq'); if (!box) return; box.innerHTML = a.map((p, j) => `<div class="th"><img src="${p}" alt="Photo ${j + 1}"><button class="ghost x" data-x="${j}" aria-label="Remove this photo">×</button></div>`).join(''); $$('#thq [data-x]').forEach(b => b.onclick = async () => { a.splice(+b.dataset.x, 1); await FusionHub.idb.put(phKey(S.sid, qn), a); if (!a.length && S.phq) S.phq.delete(qn); thq(); if (S === S0 && cur === it0) { uncopy(it0); fillFromPhoto(it0, S0, qn); } }); };
   $('#phq').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; const SS = S; SS.phq = SS.phq || new Set(); SS.phq.add(qn); const it = cur; uncopy(it); if (canRead() && emptySteps(it).length) reading(it, 'busy'); $('#thq').insertAdjacentHTML('beforeend', '<span class="mut">Adding…</span>');
-    pend[qn] = Promise.resolve(pend[qn]).then(async () => { const a = (await FusionHub.idb.get(phKey(SS.sid, qn)).catch(() => null)) || []; for (const f of fs.slice(0, Math.max(0, 3 - a.length))) { try { a.push(await FusionHub.shrink(f)); } catch (x) { alert('This file is not a photo Fusion can read. Try a JPG or PNG.'); } } await FusionHub.idb.put(phKey(SS.sid, qn), a); if (!a.length) SS.phq.delete(qn); }).catch(x => { console.error(x); alert('The photo could not be kept on this device. Try again.'); }).then(() => { if (S === SS && S.items.length + 1 === qn) { thq(); fillFromPhoto(it, SS, qn); } }); };
+    pend[qn] = Promise.resolve(pend[qn]).then(async () => { const a = (await FusionHub.idb.get(phKey(SS.sid, qn)).catch(() => null)) || []; for (const f of fs.slice(0, Math.max(0, 3 - a.length))) { try { a.push(await FusionHub.shrink(f)); } catch (x) { FusionHub.trouble('photo', { msg: 'not a photo', file: [f.type, f.size, (f.name.match(/\.\w+$/) || [''])[0]] }); alert('This file is not a photo Fusion can read. Try a JPG or PNG.'); } } await FusionHub.idb.put(phKey(SS.sid, qn), a); if (!a.length) SS.phq.delete(qn); }).catch(x => { console.error(x); alert('The photo could not be kept on this device. Try again.'); }).then(() => { if (S === SS && S.items.length + 1 === qn) { thq(); fillFromPhoto(it, SS, qn); } }); };
   thq(); FusionHub.idb.get(phKey(S.sid, qn)).then(a => { if (a && a.length && S === S0 && cur === it0 && !it0.rd) { (S.phq = S.phq || new Set()).add(qn); fillFromPhoto(it0, S0, qn); } }).catch(() => {}); // the page was closed after the photo
   const first = $('#app input.t, #app input.cell, #app textarea.code'); if (first) first.focus({ preventScroll: true });
   $$('#app [data-run]').forEach(b => b.onclick = () => runCode(+b.dataset.run));
@@ -3266,9 +3326,14 @@ async function fillFromPhoto(it, SS, qn) {
   const ph = (await FusionHub.idb.get(phKey(SS.sid, qn)).catch(() => null)) || []; if (!ph.length) return reading(it, 'typed');
   const gone = () => cur !== it || it.turn !== turn || S !== SS;
   for (let k = 0; k < 2 && !r && !gone(); k++) { if (k) await new Promise(x => setTimeout(x, 3000)); if (gone()) return; try { r = await readWork({ photos: ph, question: plain(it.html), parts: it.steps.map(s => ({ label: plain(s.label), shape: shapeOf(s) })) }); } catch (e) { r = null; } } // busy or away: once more
-  if (gone()) return; let n = 0; for (const i of emptySteps(it)) if (r && putStep(it.steps[i], i, r[i])) n++;
+  if (gone()) return; let n = 0; const odd = [], todo = emptySteps(it); for (const i of todo) if (r) { if (putStep(it.steps[i], i, r[i])) n++; else if (r[i] != null) odd.push(`(${'abcdefgh'[i]}) ${r[i]}`); }
+  if (todo.length && (!n || odd.length)) FusionHub.trouble('photo', { ...askedNow(), msg: !r ? 'the picture could not be read' : odd.length ? 'read, but it does not fit the boxes' : 'no answer found in the picture', typed: odd, photos: ph.length });
   reading(it, n ? 'filled' : !emptySteps(it).length ? 'typed' : r ? 'none' : 'fail', n);
 }
+/* for the night check: what was typed and cannot be read, next to the question and the right answer; and where the page is when something breaks */
+const askedNow = () => ({ go: S.go, sid: S.sid, q: S.items.includes(cur) ? S.items.length : S.items.length + 1, fam: cur.fam, question: plain(cur.html).slice(0, 900) });
+function notRead(i, raw) { let m = ''; try { m = F.checkStep(cur.steps[i], raw) ? '' : F.unread(cur.steps[i], raw); } catch (e) {} if (m) FusionHub.trouble('unread', { ...askedNow(), part: 'abcdefgh'[i], type: cur.steps[i].type, label: plain(cur.steps[i].label), typed: raw, answer: F.keyOf(cur.steps[i]), msg: m, ...(boxes(i).some(e => e.dataset.copy !== undefined) ? { copied: true } : {}) }); }
+FusionHub.scene(() => (playing && S && cur ? { ...askedNow(), typed: cur.raws || cur.steps.map((s, i) => readRaw(s, i)) } : { page: atHome ? 'start' : 'results' }));
 function mayGo(raws) { // something is empty: wait for the photo once, and never let a photo without answers go by in silence
   if (!raws.some(emptyRaw)) return true; const rd = cur.rd, ph = !!(S.phq && S.phq.has(S.items.length + 1));
   if (rd && rd.state === 'busy' && !rd.asked) { rd.asked = true; $('#rdn').innerHTML = '<b>One moment, Fusion is still reading your picture.</b>'; return false; }
@@ -3277,6 +3342,7 @@ function mayGo(raws) { // something is empty: wait for the photo once, and never
 function submit() {
   const raws = cur.steps.map((s, i) => readRaw(s, i));
   if (!mayGo(raws)) return;
+  raws.forEach((r, i) => notRead(i, r));
   const stop = cur.steps.map((s, i) => { try { return KT(s) && KT(s).hold ? KT(s).hold(s, raws[i]) : ''; } catch (e) { return ''; } }).find(Boolean); if (stop && !confirm(`${stop}\n\nSubmit anyway?`)) return; // Fusion itself cannot run this: say so before it counts
   const st0 = store.get(), ahead = front(st0, S.sid); if (ahead && ahead.sid === S.sid && ahead.answers.length > S.items.length) { alert('You went on with this at another device. Fusion goes on from there.'); save(h => { front(h, S.sid); }); return start(ahead.go, true); }
   const secs = Math.round((Date.now() - t0) / 1000); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); tipsOf(cur); persist();
@@ -3323,7 +3389,7 @@ function workUnder(items, sid, go, withPh) {
   (async () => { await Promise.all(Object.values(pend)); for (let k = 1; k <= n; k++) (await paint(k)).forEach((p, j) => PHOTOS.push({ name: `question-${k}-${j + 1}.jpg`, data: p })); if ($('#thumbs') && here()) $('#thumbs').dispatchEvent(new Event('photos')); if (FusionHub.key()) notes(); })();
   if (FusionHub.key()) $$('[data-ap]').forEach(d => { const k = +d.dataset.ap; d.innerHTML = `<label class="phbtn">${CAM}Add picture<input type="file" accept="image/*" multiple style="display:none"></label>`;
     d.querySelector('input').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; let a = await own(k); { const m = ((await FusionHub.marks(sid)) || { marks: {} }).marks[k], b = []; if (m && m.photos > a.length) { for (let i = 1; i <= m.photos; i++) { const u = await FusionHub.photo(sid, k, i); if (u) b.push(u); } if (b.length > a.length) a = b; } } // more were added on her other device
-      if (a.length >= 3) return alert('There are 3 photos under this question already.'); const had = a.length; for (const f of fs.slice(0, 3 - had)) { try { a.push(await FusionHub.shrink(f)); } catch (x) { alert('This file is not a photo Fusion can read. Try a JPG or PNG.'); } } if (a.length === had) return;
+      if (a.length >= 3) return alert('There are 3 photos under this question already.'); const had = a.length; for (const f of fs.slice(0, 3 - had)) { try { a.push(await FusionHub.shrink(f)); } catch (x) { FusionHub.trouble('photo', { msg: 'not a photo', file: [f.type, f.size, (f.name.match(/\.\w+$/) || [''])[0]] }); alert('This file is not a photo Fusion can read. Try a JPG or PNG.'); } } if (a.length === had) return;
       try { await FusionHub.idb.put(phKey(sid, k), a); } catch (x) { return alert('The photo could not be kept on this device. Try again.'); } withPh.add(k); sentAt[k] = FusionHub.now(); await sendWork(items[k - 1], k, sid, go); await paint(k); tries = 0; notes(); }; });
 }
 /* what a wrong answer does show (one other number, or a good step after a wrong one); worked out once, kept with the result */
