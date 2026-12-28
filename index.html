@@ -107,6 +107,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box
 .meter{height:6px;border-radius:99px;background:#e6dfd4}.meter i{border-radius:99px}
 table.tp th{font-weight:500;color:var(--mut);font-size:13.5px}table.tp td,table.tp th{border-bottom:1px solid var(--line);padding:9px 8px}table.tp tr:last-child td{border-bottom:0}
 .sol{background:#f4f0e9;border-radius:16px;padding:14px 18px}
+.prf{margin:8px 0;padding-left:26px}.prf li{margin:7px 0;line-height:1.5}.prf.abc{list-style:none;padding:0}.prf.abc li{display:flex;gap:12px;padding:9px 0;border-top:1px solid rgba(60,45,30,.09);margin:0}.prf.abc li:first-child{border-top:0}.prf.abc b{min-width:1.1em}
+details.lines{margin-top:12px}details.lines summary{cursor:pointer;font-weight:600}.prfbox{margin-top:12px;padding:12px 16px 6px;border-radius:14px;background:rgba(60,45,30,.04)}
 .sendbox{border-radius:16px;padding:14px 18px}
 .consent{border-radius:16px}
 .notice{background:#eef1e7}
@@ -115,6 +117,7 @@ table.tp th{font-weight:500;color:var(--mut);font-size:13.5px}table.tp td,table.
 .wnote{background:#f5eee4;border-left:0;border-radius:14px;padding:12px 16px}
 .phbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(36,34,31,.17);color:var(--ink);background:transparent;border-radius:999px;padding:8px 18px;font-size:15px;font-weight:500}
 .phbtn:hover{background:rgba(36,34,31,.05)}.phbtn svg,.btn svg{flex:none}label.btn{display:inline-flex;align-items:center;gap:8px}
+.way+.thq:not(:empty){margin:10px 0 16px}.way{margin:14px 0 4px;align-items:center}.way .mut{font-size:15px}.got{margin:2px 0 6px}.got:empty{display:none}.got .m,.got b{font-size:17px}.miss{color:var(--acc)}#rdn:not(:empty){margin:12px 0 2px}button.lnk{background:none;border:0;padding:0;box-shadow:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}button.lnk:hover{background:none;color:var(--acc)}
 .thq img,.thumbs img{border-radius:12px;border:0;box-shadow:0 1px 3px rgba(60,45,30,.18)}
 .hubchip{top:14px;right:16px;padding:6px 14px;border-radius:999px;background:rgba(251,249,245,.85);color:var(--ok);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(60,45,30,.12);font-size:12.5px;font-weight:500}.hubchip.off{background:rgba(251,249,245,.85);color:var(--mut)}
 details summary{color:var(--ink);font-weight:500}
@@ -132,7 +135,7 @@ dialog{border-radius:22px;background:var(--card)}
 input[type=radio],input[type=checkbox]{accent-color:var(--ink)}
 .back{display:inline-block;color:var(--mut);text-decoration:none;font-size:15px;margin:-18px 0 14px;padding:4px 0}.back:hover{color:var(--ink)}
 input.t.w{width:min(100%,620px)}.nc{display:inline-flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.nc label{display:inline-flex;align-items:center;gap:7px}.nc input.cell{width:92px}.nc input.cell.w{width:150px}
-.choice{display:flex;flex-wrap:wrap;gap:6px 22px}.choice.col{flex-direction:column;gap:8px}.choice label{margin:0;padding:3px 0}
+.choice{display:flex;flex-wrap:wrap;gap:6px 22px}.choice.col{flex-direction:column;gap:8px}.choice.col label{display:flex;gap:9px;align-items:baseline}.choice.col input{flex:none}.choice label{margin:0;padding:3px 0}
 textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size:15px;line-height:1.5;padding:12px 14px;tab-size:2}.runrow button{border-color:rgba(36,34,31,.17)!important;color:var(--ink)!important}.con .rout{margin:8px 0}
 .rcode.mine{margin:6px 0}.why{margin:4px 0 6px}.tip{margin:6px 0;padding:8px 12px;background:#eef1e6;border-radius:10px}
 @media (max-width:560px){textarea.code,input.t,input.cell{font-size:16px}}
@@ -2210,6 +2213,18 @@ function mat(A, bar) {
 }
 const col = v => mat(v.map(x => [x]));
 const vecTxt = v => '(' + v.map(show).join(', ') + ')';
+/* printing a worked solution (`sol`) and nothing else: no question, no answer and no random draw goes through these.
+   b.sl: the slash and brackets that only plain text needs, as in the other packs; solution.js draws .fr as a real fraction */
+const abs1 = x => (Math.abs(x) === 1 ? '' : show(Math.abs(x))), tight = t => (/[ ·]/.test(t) ? `<b class="sl">(</b>${t}<b class="sl">)</b>` : t);
+const frac = (a, b) => `<span class="fr"><span>${tight(show(a))}</span><b class="sl">/</b><span>${tight(show(b))}</span></span>`;
+const num = x => { const m = /^(−?)(\d+)\/(\d+)$/.exec(show(x)); return m ? m[1] + frac(m[2], m[3]) : show(x); };
+const vecNum = v => '(' + v.map(num).join(', ') + ')', matNum = A => mat(A.map(row => row.map(num))), bold = t => `<b>${t}</b>`;
+const over = (a, b) => (b === 1 || (b > 0 && gcd(a, b) === 1) ? '' : (a < 0 && b > 0 ? '−' : '') + frac(b > 0 ? Math.abs(a) : a, b) + ' = ') + bold(num(a / b)); // −6/3 = −2, and 5/3 once
+const times = (c, v, first) => (c < 0 ? (first ? '−' : ' − ') : first ? '' : ' + ') + (Math.abs(c) === 1 ? '' : num(Math.abs(c))) + v; // the term c·v of a sum
+const ratio = (a, b, v, first) => (a < 0 ? (first ? '−' : ' − ') : first ? '' : ' + ') + frac(Math.abs(a), b) + v; // the same term with its two dot products still in sight
+const rowOp = m => `R₂ ${m > 0 ? '−' : '+'} ${abs1(m)}R₁`, shift = l => (l === 0 ? 'A − 0·I' : `A ${l > 0 ? '−' : '+'} ${abs1(l)}I`); // R₂ + 3R₁, A + 2I
+const factor = l => (l === 0 ? 'λ' : `(λ${minus(l)})`), quad = (t, d) => `λ²${t === 0 ? '' : (t > 0 ? ' − ' : ' + ') + abs1(t) + 'λ'}${minus(-d)}`; // λ² − tλ + d
+const drawn = t => t.replace(/\[([^\[\]|;]+(?:;[^\[\]|;]+)+)\]/g, (_, m) => mat(m.split(';').map(row => row.trim().split(/\s+/)))); // [1 0; 0 0] as a matrix
 function parseNum(s) {
   s = String(s == null ? '' : s).trim().replace(/[−–]/g, '-'); const mix = s.match(/^([-+]?)(\d+)\s+(\d+)\/(\d+)$/); if (mix) return (mix[1] === '-' ? -1 : 1) * (+mix[2] + mix[3] / mix[4]); // 3 1/2 is three and a half
   s = s.replace(/\s+/g, '').replace(',', '.');
@@ -2222,6 +2237,7 @@ const parseVec = s => splitEntries(String(s == null ? '' : s).replace(/;/g, ' ')
 const parseMat = s => String(s == null ? '' : s).split(/[;\n]+/).map(r => r.trim()).filter(Boolean).map(r => splitEntries(r).map(parseNum));
 const near = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 1e-6;
 const CHOICE = { y: 'yes', ja: 'yes', n: 'no', nee: 'no', t: 'true', f: 'false', waar: 'true', onwaar: 'false' };
+const lettersOf = s => (String(s == null ? '' : s).toUpperCase().match(/[A-Z]/g) || []);
 const normChoice = s => { s = String(s == null ? '' : s).trim().toLowerCase(); return CHOICE[s] || s; };
 
 /* a list of vectors is a basis of the asked space; cols() reads what was typed as the columns of a matrix
@@ -2244,6 +2260,8 @@ function checkStep(s, raw) {
       case 'mat': { const M = parseMat(raw); return M.length === s.ans.length &&
         M.every((r, i) => r.length === s.ans[i].length && r.every((x, j) => near(x, s.ans[i][j]))); }
       case 'choice': return normChoice(raw) === normChoice(s.ans);
+      case 'order': { const v = lettersOf(raw), p = x => v.indexOf(x); // the general vectors before what is done with them, the conclusion last, the rest as you like
+        return v.length === s.ans.length && s.ans.every(x => p(x) >= 0) && p(s.end) === v.length - 1 && s.after.every(x => p(x) > p(s.gen)); }
       case 'eigvec': { const v = parseVec(raw); if (v.length !== s.A.length || !v.every(Number.isFinite) || v.every(x => Math.abs(x) < 1e-9)) return false;
         return LA.mv(s.A, v).every((x, i) => Math.abs(x - s.lam * v[i]) < 1e-6); }
       case 'parallel': { const v = parseVec(raw); if (v.length !== s.ans.length || !v.every(Number.isFinite) || v.every(x => Math.abs(x) < 1e-9)) return false;
@@ -2262,6 +2280,7 @@ function keyOf(s) {
     case 'mat': return s.ans.map(r => r.map(fmt).join(' ')).join('; ');
     case 'basis': case 'spanbasis': return s.ans.map(v => v.map(fmt).join(', ')).join('; ');
     case 'choice': return s.ans;
+    case 'order': return s.ans.join(', ');
   }
 }
 /* how to show the right answer to a student (HTML) */
@@ -2273,13 +2292,14 @@ function answerHtml(s) {
     case 'set': return s.ans.map(show).join(', ');
     case 'mat': return mat(s.ans);
     case 'choice': return s.ans;
+    case 'order': return s.ans.join(', ');
     case 'eigvec': case 'parallel': return 'any nonzero multiple of ' + vecTxt(s.ans);
     case 'basis': case 'spanbasis': return s.ans.map(vecTxt).join(', ') + ' (or any other basis of the same space)';
   }
 }
 function hintOf(s) {
   return { num: 'a number, e.g. -3 or 5/2', vec: 'one number per box', set: 'one number per box, any order',
-    mat: 'one number per box', choice: '', eigvec: 'one number per box (any nonzero multiple is fine)',
+    mat: 'one number per box', choice: '', order: 'the letters, first line first', eigvec: 'one number per box (any nonzero multiple is fine)',
     parallel: 'one number per box (any nonzero multiple is fine)', spanbasis: 'vectors separated by ;  e.g.  1, 2, 0; 0, 1, 3',
     basis: 'vectors separated by ;  e.g.  1, 0, -2, 1; 0, 1, 3, 0' }[s.type];
 }
@@ -2324,7 +2344,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Consider the system<div class="eq">${lin([1, p], X)} = ${show(q)}<br>${lin([m], X)} + h·x₂ = k</div>where h and k are real numbers.`,
         steps: [{ label: 'For which value of h does the system <b>not</b> have a unique solution?', type: 'num', ans: h0 },
           { label: 'Take that value of h. For which value of k are there infinitely many solutions?', type: 'num', ans: k0, db: 0.3 }],
-        sol: `R₂ − (${show(m)})·R₁ turns row 2 into [0 &nbsp; h${minus(h0)} | k${minus(k0)}]. A unique solution needs a pivot in column 2: h ≠ ${show(h0)}. With h = ${show(h0)} the last row is [0 0 | k${minus(k0)}]: consistent (and then x₂ is free, so infinitely many solutions) exactly when k = ${show(k0)}; for any other k there is no solution.` };
+        sol: `${rowOp(m)} turns row 2 into ${mat([[0, `h${minus(h0)}`, `k${minus(k0)}`]], 2)}.<br>A unique solution needs a pivot in column 2: h ≠ ${show(h0)}. So the solution is not unique for ${bold(`h = ${show(h0)}`)}.<br>With h = ${show(h0)} the last row is ${mat([[0, 0, `k${minus(k0)}`]], 2)}. That is consistent exactly when ${bold(`k = ${show(k0)}`)}, and then x₂ is free, so there are infinitely many solutions.<br>For any other k there is no solution.` };
     } },
   { id: 'solve3', topic: 'SYS', lesson: 1, b: -0.6, name: 'Solve a 3×3 system',
     gen(r) {
@@ -2332,7 +2352,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Solve the system with augmented matrix ${mat(A.map((row, i) => row.concat(b[i])), 3)}`,
         steps: [{ label: 'The solution (x₁, x₂, x₃)', type: 'vec', ans: x },
           { label: 'Does Ax = b have a solution for <b>every</b> b in ℝ³?', type: 'choice', options: YN, ans: 'yes', db: -0.3 }],
-        sol: `Row-reduce to reduced echelon form: x = ${vecTxt(x)} (check: A·x = ${vecTxt(b)}). A has a pivot in every row (det A = ${show(Math.round(LA.det(A)))} ≠ 0), so Ax = b is consistent for every b.` };
+        sol: `Row-reduce to reduced echelon form: ${bold(`x = ${vecTxt(x)}`)}.<br>Check: A·x = ${vecTxt(b)} = b.<br>A has a pivot in every row (det A = ${show(Math.round(LA.det(A)))} ≠ 0), so Ax = b is consistent for every b: ${bold('yes')}.` };
     } },
   { id: 'matmul', topic: 'MAT', lesson: 3, b: -1.2, name: 'Matrix products',
     gen(r) {
@@ -2340,7 +2360,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let A = ${mat(A)} and B = ${mat(B)}.`,
         steps: [{ label: 'Compute AB.', type: 'mat', ans: AB },
           { label: 'What is the (2,3) entry of BA (row 2, column 3)?', type: 'num', ans: BA[1][2], db: 0.3 }],
-        sol: `AB = ${mat(AB)} (2×2). BA is 3×3; its (2,3) entry is row 2 of B times column 3 of A: ${B[1].map((x, k) => `(${show(x)})(${show(A[k][2])})`).join(' + ')} = ${show(BA[1][2])}.` };
+        sol: `AB = ${mat(AB)} (2×2).<br>BA is 3×3, and its (2,3) entry is row 2 of B times column 3 of A: ${B[1].map((x, k) => `(${show(x)})(${show(A[k][2])})`).join(' + ')} = ${bold(show(BA[1][2]))}.` };
     } },
   { id: 'inv2', topic: 'MAT', lesson: 4, b: -0.7, name: 'Inverse of a 2×2 matrix',
     gen(r) {
@@ -2348,14 +2368,14 @@ const BANK = PACK ? PACK.BANK : [
       const Ai = [[A[1][1] / d, -A[0][1] / d], [-A[1][0] / d, A[0][0] / d]];
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'det A', type: 'num', ans: d, db: -0.6 }, { label: 'A⁻¹', type: 'mat', ans: Ai }],
-        sol: `det A = (${show(A[0][0])})(${show(A[1][1])}) − (${show(A[0][1])})(${show(A[1][0])}) = ${show(d)}. For A = [a b; c d], A⁻¹ = (1/det A)·[d −b; −c a] = ${mat(Ai)}.` };
+        sol: `det A = ad − bc = (${show(A[0][0])})(${show(A[1][1])}) − (${show(A[0][1])})(${show(A[1][0])}) = ${bold(show(d))}.<br>The rule for 2×2: swap a and d, change the signs of b and c, and divide by det A.<br>A⁻¹ = ${frac('1', 'det A')} ${mat([['d', '−b'], ['−c', 'a']])} = ${frac(1, d)} ${mat([[A[1][1], -A[0][1]], [-A[1][0], A[0][0]]])} = ${matNum(Ai)}.` };
     } },
   { id: 'inv3', topic: 'MAT', lesson: 4, b: 0.6, name: 'Inverse of a 3×3 matrix',
     gen(r) {
       const A = LA.unimodular(r, 3, 4), Ai = round(LA.inv(A)), d = Math.round(LA.det(A));
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'det A', type: 'num', ans: d, db: -0.4 }, { label: 'A⁻¹', type: 'mat', ans: Ai }],
-        sol: `det A = ${show(d)} (cofactor expansion or row reduction). Row-reduce [A | I] to [I | A⁻¹]: A⁻¹ = ${mat(Ai)}. Check: A·A⁻¹ = I.` };
+        sol: `Cofactor expansion or row reduction gives det A = ${bold(show(d))}.<br>Row-reduce [A | I] to [I | A⁻¹]: A⁻¹ = ${mat(Ai)}.<br>Check: A·A⁻¹ = I.` };
     } },
   { id: 'lu', topic: 'MAT', lesson: 4, b: 0.4, name: 'LU factorization',
     gen(r) {
@@ -2363,7 +2383,7 @@ const BANK = PACK ? PACK.BANK : [
       const U = [[r.nz(-3, 3), r.int(-3, 3), r.int(-3, 3)], [0, r.nz(-3, 3), r.int(-3, 3)], [0, 0, r.nz(-3, 3)]], A = LA.mul(L, U);
       return { html: `Find the LU factorization of A = ${mat(A)}: L unit lower triangular (1s on the diagonal), U an echelon form of A reached without row swaps.`,
         steps: [{ label: 'L', type: 'mat', ans: L }, { label: 'U', type: 'mat', ans: U, db: -0.2 }],
-        sol: `Reduce A to U with row replacements only and write the multipliers into L: L = ${mat(L)}, U = ${mat(U)}. Check: LU = A.` };
+        sol: `Reduce A to U with row replacements only and write the multipliers into L: L = ${mat(L)}, U = ${mat(U)}.<br>Check: LU = A.` };
     } },
   { id: 'det3', topic: 'DET', lesson: 4, b: -0.2, name: 'Determinant and its properties',
     gen(r) {
@@ -2371,7 +2391,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let A = ${mat(A)}. B is the matrix you get from A by swapping rows 1 and 3 and then multiplying row 2 by 3.`,
         steps: [{ label: 'det A', type: 'num', ans: d }, { label: 'det(2Aᵀ)', type: 'num', ans: 8 * d, db: 0.3 },
           { label: 'det B', type: 'num', ans: -3 * d, db: 0.2 }, { label: 'det(A⁻¹)', type: 'num', ans: 1 / d, db: 0.1 }],
-        sol: `Cofactor expansion (along a row or column with a zero) gives det A = ${show(d)}. det(2Aᵀ) = 2³·det Aᵀ = 8·det A = ${show(8 * d)}. A swap flips the sign, scaling a row by 3 multiplies by 3: det B = −3·det A = ${show(-3 * d)}. det(A⁻¹) = 1/det A = ${show(1 / d)}.` };
+        sol: `Cofactor expansion (along a row or column with a zero) gives det A = ${bold(show(d))}.<br>det(2Aᵀ) = 2³·det Aᵀ = 8·det A = ${bold(show(8 * d))}.<br>A swap flips the sign, scaling a row by 3 multiplies by 3: det B = −3·det A = ${bold(show(-3 * d))}.<br>det(A⁻¹) = ${frac('1', 'det A')} = ${bold(num(1 / d))}.` };
     } },
   { id: 'det4', topic: 'DET', lesson: 4, b: 0.5, name: '4×4 determinant by row reduction',
     gen(r) {
@@ -2383,7 +2403,7 @@ const BANK = PACK ? PACK.BANK : [
       const d = U[0][0] * U[1][1] * U[2][2] * U[3][3] * (swap ? -1 : 1);
       return { html: `Compute the determinant of A = ${mat(A)}.`,
         steps: [{ label: 'det A', type: 'num', ans: d }],
-        sol: `Row replacements do not change the determinant; a row swap flips its sign. Reducing A gives the triangular matrix ${mat(U)}${swap ? ' after one row swap' : ' (no swap needed)'}, so det A = ${swap ? '−' : ''}(${U.map((_, i) => show(U[i][i])).join(')(')}) = ${show(d)}.` };
+        sol: `Row replacements do not change the determinant; a row swap flips its sign.<br>Reducing A gives the triangular matrix ${mat(U)}${swap ? ' after one row swap' : ' (no swap needed)'}.<br>So det A = ${swap ? '−' : ''}(${U.map((_, i) => show(U[i][i])).join(')(')}) = ${bold(show(d))}.` };
     } },
   { id: 'onto', topic: 'MAP', lesson: 3, b: 0.0, name: 'One-to-one and onto',
     gen(r) {
@@ -2391,7 +2411,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let T: ℝ${SUP[n]} → ℝ${SUP[m]} be the linear transformation T(x) = Ax with A = ${mat(A)}.`,
         steps: [{ label: 'Is T one-to-one (injective)?', type: 'choice', options: YN, ans: k === n ? 'yes' : 'no' },
           { label: `Is T onto ℝ${SUP[m]} (surjective)?`, type: 'choice', options: YN, ans: k === m ? 'yes' : 'no' }],
-        sol: `An echelon form of A has ${k} pivot${k > 1 ? 's' : ''}. One-to-one ⇔ a pivot in every column (${n} columns): ${k === n ? 'yes' : 'no'}. Onto ℝ${SUP[m]} ⇔ a pivot in every row (${m} rows): ${k === m ? 'yes' : 'no'}.` };
+        sol: `An echelon form of A has ${k} pivot${k > 1 ? 's' : ''}.<br>One-to-one ⇔ a pivot in every column (${n} columns): ${bold(k === n ? 'yes' : 'no')}.<br>Onto ℝ${SUP[m]} ⇔ a pivot in every row (${m} rows): ${bold(k === m ? 'yes' : 'no')}.` };
     } },
   { id: 'stdmat', topic: 'MAP', lesson: 3, b: -1.0, name: 'Standard matrix',
     gen(r) {
@@ -2399,7 +2419,7 @@ const BANK = PACK ? PACK.BANK : [
       const v = rvec(r, n, -2, 2), Tv = LA.mv(A, v);
       return { html: `T: ℝ${SUP[n]} → ℝ${SUP[m]} is given by T(${xs.join(', ')}) = (${A.map(row => lin(row, xs)).join(', ')}).`,
         steps: [{ label: 'The standard matrix of T', type: 'mat', ans: A }, { label: `T(${v.map(show).join(', ')})`, type: 'vec', ans: Tv, db: -0.3 }],
-        sol: `The columns of the standard matrix are T(e₁), …, T(e${SUB[n]}): ${mat(A)}. T(${v.map(show).join(', ')}) = A·${vecTxt(v)} = ${vecTxt(Tv)}.` };
+        sol: `The columns of the standard matrix are ${v.map((_, i) => `T(e${SUB[i + 1]})`).join(', ')}: A = ${mat(A)}.<br>T(${v.map(show).join(', ')}) = A·${vecTxt(v)} = ${bold(vecTxt(Tv))}.` };
     } },
   { id: 'indep', topic: 'MAP', lesson: 3, b: 0.3, name: 'Linear independence with a parameter',
     gen(r) {
@@ -2408,7 +2428,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let v₁ = ${col(v1)}, v₂ = ${col(v2)}, v₃ = ${col([w[0], w[1], 'h'])}.`,
         steps: [{ label: 'For which value of h is {v₁, v₂, v₃} linearly <b>dependent</b>?', type: 'num', ans: h0 },
           { label: 'For that h, write v₃ = c₁v₁ + c₂v₂. Give (c₁, c₂).', type: 'vec', ans: [s, t], db: 0.2 }],
-        sol: `Write v₃ = c₁v₁ + c₂v₂. The first two entries force c₁ = ${show(s)} and c₂ = ${show(t)}; the third entry then needs h = (${show(s)})(${show(v1[2])}) + (${show(t)})(${show(v2[2])}) = ${show(h0)}. For that h the set is dependent; for every other h, [v₁ v₂ v₃] has 3 pivots and the set is independent.` };
+        sol: `Write v₃ = c₁v₁ + c₂v₂.<br>The first two entries force ${bold(`c₁ = ${show(s)}`)} and ${bold(`c₂ = ${show(t)}`)}.<br>The third entry then needs h = (${show(s)})(${show(v1[2])}) + (${show(t)})(${show(v2[2])}) = ${bold(show(h0))}.<br>For that h the set is dependent. For every other h, [v₁ v₂ v₃] has 3 pivots and the set is independent.` };
     } },
   { id: 'ranknul', topic: 'SUB', lesson: 6, b: -0.3, name: 'Rank, Nul A and a basis',
     gen(r) {
@@ -2416,7 +2436,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'rank A', type: 'num', ans: k, db: -0.3 }, { label: 'dim Nul A', type: 'num', ans: n - k, db: -0.1 },
           { label: 'A basis for Nul A', type: 'basis', A, dim: n - k, ans: N, db: 0.9 }],
-        sol: `An echelon form of A has ${k} pivots: rank A = ${k}, and dim Nul A = ${n} − ${k} = ${n - k} (rank theorem). Solving Ax = 0 in terms of the free variables gives the basis ${N.map(vecTxt).join(', ')}.` };
+        sol: `An echelon form of A has ${k} pivots, so rank A = ${bold(k)}.<br>Rank theorem: dim Nul A = ${n} − ${k} = ${bold(n - k)}.<br>Solving Ax = 0 in terms of the free variables gives the basis ${bold(N.map(vecTxt).join(', '))}.` };
     } },
   { id: 'eig2', topic: 'EIG', lesson: 7, b: -0.1, name: 'Eigenvalues and an eigenvector (2×2)',
     gen(r) {
@@ -2425,7 +2445,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'The eigenvalues of A', type: 'set', ans: [l1, l2] },
           { label: `An eigenvector of A for λ = ${show(l1)}`, type: 'eigvec', A, lam: l1, ans: v, db: 0.3 }],
-        sol: `det(A − λI) = λ²${minus(l1 + l2)}λ${minus(-l1 * l2)} = (λ${minus(l1)})(λ${minus(l2)}), so λ = ${show(l1)} and λ = ${show(l2)}. Solving (A − (${show(l1)})I)x = 0 gives x = t·${vecTxt(v)}; any nonzero multiple is an eigenvector.` };
+        sol: `det(A − λI) = ${quad(l1 + l2, l1 * l2)} = ${l2 === 0 ? factor(l2) + factor(l1) : factor(l1) + factor(l2)}, so ${bold(`λ = ${show(l1)}`)} and ${bold(`λ = ${show(l2)}`)}.<br>Solving (${shift(l1)})x = 0 gives x = t·${bold(vecTxt(v))}. Any nonzero multiple is an eigenvector.` };
     } },
   { id: 'eig3', topic: 'EIG', lesson: 7, b: 1.0, name: 'Repeated eigenvalue and diagonalisation (3×3)',
     gen(r) {
@@ -2439,7 +2459,7 @@ const BANK = PACK ? PACK.BANK : [
         steps: [{ label: 'The eigenvalues of A, each as often as its multiplicity (e.g. 2, 2, 5)', type: 'set', ans: [lam, lam, mu] },
           { label: 'The dimension of the eigenspace of the repeated eigenvalue', type: 'num', ans: diag ? 2 : 1, db: -0.2 },
           { label: 'Is A diagonalizable?', type: 'choice', options: YN, ans: diag ? 'yes' : 'no', db: -0.2 }],
-        sol: `det(A − λI) = −(λ${minus(lam)})²(λ${minus(mu)}), so λ = ${show(lam)} (twice) and λ = ${show(mu)}. A − (${show(lam)})I has rank ${diag ? 1 : 2}, so the eigenspace of ${show(lam)} has dimension 3 − ${diag ? 1 : 2} = ${diag ? 2 : 1}. ${diag ? 'The eigenspace dimensions add up to 2 + 1 = 3: A is diagonalizable.' : 'The eigenspace dimensions add up to 1 + 1 = 2 < 3: A is not diagonalizable.'}` };
+        sol: `det(A − λI) = −${mu === 0 ? `λ${factor(lam)}²` : `${factor(lam)}²${factor(mu)}`}, so ${bold(`λ = ${show(lam)}`)} (twice) and ${bold(`λ = ${show(mu)}`)}.<br>${shift(lam)} has rank ${diag ? 1 : 2}, so the eigenspace of ${show(lam)} has dimension 3 − ${diag ? 1 : 2} = ${bold(diag ? 2 : 1)}.<br>${diag ? `The eigenspace dimensions add up to 2 + 1 = 3: A is ${bold('diagonalizable')}.` : `The eigenspace dimensions add up to 1 + 1 = 2 < 3: A is ${bold('not diagonalizable')}.`}` };
     } },
   { id: 'power', topic: 'EIG', lesson: 7, b: 0.6, name: 'Diagonalisation and powers',
     gen(r) {
@@ -2448,7 +2468,7 @@ const BANK = PACK ? PACK.BANK : [
       const A = round(LA.mul(LA.mul(P, D), Pi)), Ak = round(LA.mul(LA.mul(P, Dk), Pi));
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'The eigenvalues of A', type: 'set', ans: [l1, l2], db: -0.5 }, { label: `A${SUP[k]} (use A = PDP⁻¹)`, type: 'mat', ans: Ak, db: 0.3 }],
-        sol: `A = PDP⁻¹ with P = ${mat(P)} (eigenvectors as columns) and D = ${mat(D)}. Then A${SUP[k]} = PD${SUP[k]}P⁻¹ = ${mat(P)}${mat(Dk)}${mat(Pi)} = ${mat(Ak)}.` };
+        sol: `A = PDP⁻¹ with P = ${mat(P)} (eigenvectors as columns) and D = ${mat(D)}.<br>Then A${SUP[k]} = PD${SUP[k]}P⁻¹ = ${mat(P)}${mat(Dk)}${mat(Pi)} = ${mat(Ak)}.` };
     } },
   { id: 'projline', topic: 'ORT', lesson: 8, b: -0.3, name: 'Projection onto a line',
     gen(r) {
@@ -2457,7 +2477,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let y = ${col(y)} and u = ${col(u)}.`,
         steps: [{ label: 'ŷ, the orthogonal projection of y onto Span{u}', type: 'vec', ans: p },
           { label: 'z = y − ŷ, the component of y orthogonal to u', type: 'vec', ans: z, db: 0.1 }],
-        sol: `ŷ = (y·u / u·u)·u = (${show(LA.dot(y, u))}/${show(LA.dot(u, u))})·u = ${vecTxt(p)}. z = y − ŷ = ${vecTxt(z)}; check: z·u = 0.` };
+        sol: `ŷ = ${frac('y·u', 'u·u')} u = ${ratio(LA.dot(y, u), LA.dot(u, u), ' u', true)} = ${bold(vecNum(p))}.<br>z = y − ŷ = ${bold(vecNum(z))}.<br>Check: z·u = 0.` };
     } },
   { id: 'projplane', topic: 'ORT', lesson: 8, b: 0.5, name: 'Projection onto a plane (orthogonal basis)',
     gen(r) {
@@ -2473,7 +2493,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let u₁ = ${col(u1)}, u₂ = ${col(u2)} and y = ${col(y)}. The vectors u₁ and u₂ are orthogonal; W = Span{u₁, u₂}.`,
         steps: [{ label: 'The orthogonal projection of y onto W', type: 'vec', ans: p },
           { label: 'The distance from y to W, <b>squared</b>', type: 'num', ans: d2, db: 0.3 }],
-        sol: `ŷ = (y·u₁/u₁·u₁)u₁ + (y·u₂/u₂·u₂)u₂ = (${show(LA.dot(y, u1))}/${show(LA.dot(u1, u1))})u₁ + (${show(LA.dot(y, u2))}/${show(LA.dot(u2, u2))})u₂ = ${vecTxt(p)}. The distance is ‖y − ŷ‖ with y − ŷ = ${vecTxt(z)}, so its square is ${show(d2)}.` };
+        sol: `ŷ = ${frac('y·u₁', 'u₁·u₁')} u₁ + ${frac('y·u₂', 'u₂·u₂')} u₂ = ${ratio(LA.dot(y, u1), LA.dot(u1, u1), ' u₁', true)}${ratio(LA.dot(y, u2), LA.dot(u2, u2), ' u₂')} = ${bold(vecNum(p))}.<br>The distance is ‖y − ŷ‖ with y − ŷ = ${vecNum(z)}, so its square is ${bold(num(d2))}.` };
     } },
   { id: 'lsq', topic: 'ORT', lesson: 8, b: 0.4, name: 'Least-squares line',
     gen(r) {
@@ -2482,7 +2502,7 @@ const BANK = PACK ? PACK.BANK : [
       const XtX = [[n, 0], [0, sx2]], Xty = [sy, sxy], beta = [sy / n, sxy / sx2];
       return { html: `Find the least-squares line y = β₀ + β₁x for the points ${xs.map((x, i) => `(${show(x)}, ${show(ys[i])})`).join(', ')}. Use the design matrix X with rows [1 xᵢ].`,
         steps: [{ label: 'XᵀX', type: 'mat', ans: XtX, db: -0.4 }, { label: 'Xᵀy', type: 'vec', ans: Xty, db: -0.4 }, { label: '(β₀, β₁)', type: 'vec', ans: beta }],
-        sol: `XᵀX = ${mat(XtX)} and Xᵀy = ${vecTxt(Xty)}. The normal equations XᵀXβ = Xᵀy give β₀ = ${show(sy)}/${n} = ${show(beta[0])} and β₁ = ${show(sxy)}/${sx2} = ${show(beta[1])}.` };
+        sol: `XᵀX = ${mat(XtX)} and Xᵀy = ${vecTxt(Xty)}.<br>The normal equations XᵀXβ = Xᵀy give β₀ = ${over(sy, n)} and β₁ = ${over(sxy, sx2)}.` };
     } },
   { id: 'cramer', topic: 'DET', lesson: 4, b: 0.1, name: "Cramer's rule",
     gen(r) {
@@ -2491,7 +2511,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Use Cramer's rule for the system with augmented matrix ${mat(A.map((row, k) => row.concat(b[k])), 3)}`,
         steps: [{ label: 'det A', type: 'num', ans: d, db: -0.3 }, { label: `det A${SUB[i + 1]}(b) (column ${i + 1} of A replaced by b)`, type: 'num', ans: di },
           { label: `x${SUB[i + 1]}`, type: 'num', ans: di / d, xi: i, db: 0.1 }],
-        sol: `det A = ${show(d)}. Replacing column ${i + 1} by b gives A${SUB[i + 1]}(b) = ${mat(Ai)} with determinant ${show(di)}. Cramer: x${SUB[i + 1]} = det A${SUB[i + 1]}(b) / det A = ${show(di)}/${show(d)} = ${show(di / d)}.` };
+        sol: `det A = ${bold(show(d))}.<br>Replacing column ${i + 1} by b gives A${SUB[i + 1]}(b) = ${mat(Ai)} with determinant ${bold(show(di))}.<br>Cramer: x${SUB[i + 1]} = ${frac(`det A${SUB[i + 1]}(b)`, 'det A')} = ${over(di, d)}.` };
     } },
   { id: 'colrow', topic: 'SUB', lesson: 6, b: 0.4, name: 'Bases of Col A and Row A',
     gen(r) {
@@ -2499,7 +2519,7 @@ const BANK = PACK ? PACK.BANK : [
       const C = piv.map(j => A.map(row => row[j])), Rw = R.slice(0, k).map(intScale), AT = A[0].map((_, j) => A.map(row => row[j]));
       return { html: `Let A = ${mat(A)}.`,
         steps: [{ label: 'A basis for Col A', type: 'spanbasis', G: AT, dim: k, ans: C }, { label: 'A basis for Row A', type: 'spanbasis', G: A, dim: k, ans: Rw, db: 0.2 }],
-        sol: `Row-reduce A: the pivots are in column${k > 1 ? 's' : ''} ${piv.map(j => j + 1).join(', ')}. A basis for Col A is the pivot columns of A itself (not of the echelon form): ${C.map(vecTxt).join(', ')}. A basis for Row A is the nonzero rows of an echelon form, e.g. ${Rw.map(vecTxt).join(', ')}. Both have dimension rank A = ${k}.` };
+        sol: `Row-reduce A: the pivot${k > 1 ? 's are in columns' : ' is in column'} ${piv.map(j => j + 1).join(', ')}.<br>A basis for Col A is the pivot columns of A itself (not of the echelon form): ${bold(C.map(vecTxt).join(', '))}.<br>A basis for Row A is the nonzero rows of an echelon form, e.g. ${bold(Rw.map(vecTxt).join(', '))}.<br>Both have dimension rank A = ${k}.` };
     } },
   { id: 'eigspace', topic: 'EIG', lesson: 7, b: 0.7, name: 'Basis of an eigenspace (3×3)',
     gen(r) {
@@ -2514,7 +2534,7 @@ const BANK = PACK ? PACK.BANK : [
         steps: [{ label: `A basis for the eigenspace of λ = ${show(lam)}`, type: 'basis', A: M, dim: 2, ans: N },
           { label: 'The other eigenvalue of A (hint: the trace)', type: 'num', ans: mu, db: -0.2 },
           { label: 'An eigenvector for that other eigenvalue', type: 'eigvec', A, lam: mu, ans: LA.nullBasis(Mu)[0], db: 0.2 }],
-        sol: `A − (${show(lam)})I = ${mat(M)} has rank 1, so the eigenspace is 2-dimensional: solving (A − (${show(lam)})I)x = 0 gives the basis ${N.map(vecTxt).join(', ')}. The trace is the sum of the eigenvalues: ${show(lam)} + ${show(lam)} + μ = ${show(2 * lam + mu)}, so μ = ${show(mu)}, with eigenvector ${vecTxt(LA.nullBasis(Mu)[0])} (any nonzero multiple).` };
+        sol: `${shift(lam)} = ${mat(M)} has rank 1, so the eigenspace is 2-dimensional.<br>Solving (${shift(lam)})x = 0 gives the basis ${bold(N.map(vecTxt).join(', '))}.<br>The trace is the sum of the eigenvalues: ${show(lam)} ${lam < 0 ? '−' : '+'} ${show(Math.abs(lam))} + μ = ${show(2 * lam + mu)}, so ${bold(`μ = ${show(mu)}`)}.<br>Solving (${shift(mu)})x = 0 gives its eigenvector ${bold(vecTxt(LA.nullBasis(Mu)[0]))} (any nonzero multiple).` };
     } },
   { id: 'gram', topic: 'ORT', lesson: 8, b: 0.3, name: 'Gram–Schmidt',
     gen(r) {
@@ -2522,7 +2542,7 @@ const BANK = PACK ? PACK.BANK : [
       const c = LA.dot(x2, x1) / LA.dot(x1, x1), v2 = x2.map((x, i) => x - c * x1[i]), v2i = intScale(v2);
       return { html: `Let x₁ = ${col(x1)} and x₂ = ${col(x2)}. Use the Gram–Schmidt process to turn {x₁, x₂} into an orthogonal basis {v₁, v₂} of W = Span{x₁, x₂}, with v₁ = x₁.`,
         steps: [{ label: 'v₂', type: 'parallel', ans: v2i }, { label: 'The coefficient (x₂·v₁)/(v₁·v₁) that you subtract', type: 'num', ans: c, db: -0.4 }],
-        sol: `v₂ = x₂ − (x₂·v₁ / v₁·v₁)·v₁ = x₂ − (${show(LA.dot(x2, x1))}/${show(LA.dot(x1, x1))})·v₁ = ${vecTxt(v2)}${v2.some(x => !Number.isInteger(x)) ? `; scaling is allowed, e.g. ${vecTxt(v2i)}` : ''}. Check: v₁·v₂ = 0.` };
+        sol: `The coefficient is ${frac('x₂·v₁', 'v₁·v₁')} = ${over(LA.dot(x2, x1), LA.dot(x1, x1))}.<br>v₂ = x₂${times(-c, ' v₁')} = ${bold(vecNum(v2))}.${v2.some(x => !Number.isInteger(x)) ? ` Scaling is allowed, e.g. ${vecTxt(v2i)}.` : ''}<br>Check: v₁·v₂ = 0.` };
     } },
   { id: 'tf', topic: 'TF', lesson: 1, b: 0.2, name: 'True or false',
     gen(r, ctx = {}) {
@@ -2530,9 +2550,59 @@ const BANK = PACK ? PACK.BANK : [
       const S = [pool[i], pool[j]];
       return { html: 'True or false? (On the real exam you also give a reason or a counterexample: think of yours before you answer.)',
         steps: S.map(s => ({ label: s[0], type: 'choice', options: TFO, ans: s[1] ? 'true' : 'false' })),
-        sol: S.map(s => `“${s[0]}” <b>${s[1] ? 'True' : 'False'}</b>: ${s[2]}`).join('<br>') };
+        sol: S.map(s => `“${s[0]}” <b>${s[1] ? 'True' : 'False'}</b>: ${drawn(s[2])}`).join('<br>') };
     } }
 ];
+
+/* ---------- 4b. Types for one student ----------
+   They only come for a student whose tutor asked for them ("practise" in the look file). They stand outside BANK, so the mocks, everybody
+   else's questions and the replay of an open round stay exactly as they are.
+   The subspace proof: the four conditions, with general vectors, and the conclusion (final 2023, question 6a). */
+const YS = ['y₁', 'y₂', 'y₃', 'y₄'], IN = { sub: 'V ⊆ ℝⁿ', zero: '0 ∈ V', sum: 'x + y ∈ V', mul: 'αx ∈ V' };
+function space(r) { // V = {v in R^n : c.v = 0}, its proof line by line, and lines that look like it
+  const n = r.pick([3, 3, 3, 4, 2]); let c; do { c = Array.from({ length: n }, () => r.nz(-4, 4)); if (c[0] < 0) c = c.map(x => -x); } while (gcdv(c) > 1 || c.every(x => Math.abs(x) === 1));
+  const at = N => lin(c, N), x = X.slice(0, n), y = YS.slice(0, n), t = v => '(' + v.join(', ') + ')', Rn = 'ℝ' + SUP[n], B = LA.nullBasis([c]), W = ['', '', 'two', 'three', 'four'][n];
+  const combo = () => { let v; do v = B.reduce((s, b) => { const k = r.int(-2, 2); return s.map((q, i) => q + k * b[i]); }, Array(n).fill(0)); while (v.every(q => !q)); return v; };
+  let p, q; do { p = combo(); q = combo(); } while (p.every((v, i) => v === q[i]) || p.every((v, i) => v === -q[i]));
+  const zeros = c.map((k, i) => (i ? (k < 0 ? ' − ' : ' + ') : k < 0 ? '−' : '') + (Math.abs(k) === 1 ? '0' : Math.abs(k) + '·0')).join('');
+  return { n, Rn, def: `V = {${t(['a', 'b', 'c', 'd'].slice(0, n))} ∈ ${Rn} : ${at(['a', 'b', 'c', 'd'])} = 0}`,
+    L: { sub: `Every vector in V has ${W} entries, so V ⊆ ${Rn}.`, zero: `${zeros} = 0, so 0 ∈ V.`,
+      gen: `Let x = ${t(x)} ∈ V, y = ${t(y)} ∈ V and α ∈ ℝ. So ${at(x)} = 0 and ${at(y)} = 0.`,
+      sum: `${at(x.map((s, i) => `(${s} + ${y[i]})`))} = (${at(x)}) + (${at(y)}) = 0 + 0 = 0, so x + y ∈ V.`,
+      mul: `${at(x.map(s => `(α${s})`))} = α(${at(x)}) = α·0 = 0, so αx ∈ V.`, end: `Hence V is a subspace of ${Rn}.` },
+    ex: `Take x = ${vecTxt(p)} and y = ${vecTxt(q)}. Both are in V, and so is x + y = ${vecTxt(p.map((v, i) => v + q[i]))}.`, one: `V has a vector that is not 0, for example ${vecTxt(p)}.`,
+    bad: { sum: [`x + y = 0 + 0 = 0, so x + y ∈ V.`, `(${at(x)})(${at(y)}) = 0·0 = 0, so x + y ∈ V.`, `x and y are in ${Rn}, so x + y is in ${Rn}, so x + y ∈ V.`],
+      mul: [`αx = α·0 = 0, so αx ∈ V.`, `${at(x.map(s => `(α + ${s})`))} = 0, so αx ∈ V.`, `x is in ${Rn}, so αx is in ${Rn}, so αx ∈ V.`] } };
+}
+const PROOF = ['sub', 'zero', 'gen', 'sum', 'mul', 'end'], list = (a, t = 'ol') => `<${t} class="prf">${a.map(x => `<li>${x}</li>`).join('')}</${t}>`;
+const FOUR = Rn => `Four things to show, with general vectors, and one line to finish: V ⊆ ${Rn}, 0 ∈ V, x + y ∈ V, αx ∈ V, hence a subspace.`;
+const EXTRA = PACK ? [] : [
+  { id: 'subproof', topic: 'SUB', lesson: 5, b: 0.4, name: 'Subspace proof: the steps in order',
+    gen(r) {
+      const V = space(r), K = shuffle(PROOF.concat('odd'), r), odd = r.pick([V.ex, V.one]), A = 'ABCDEFG', of = k => A[K.indexOf(k)];
+      return { html: `Let ${V.def}. Prove that V is a subspace of ${V.Rn}. (You may use that ${V.Rn} itself is a vector space.)<br><b>Write the whole proof on paper first.</b> Add a picture of it, and at the end of the round you get a comment on your own proof.<details class="lines"><summary>My proof is on paper: show the lines</summary><ul class="prf abc">${K.map((k, i) => `<li><b>${A[i]}</b> <span>${k === 'odd' ? odd : V.L[k]}</span></li>`).join('')}</ul></details>`,
+        steps: [{ label: 'One of the seven lines does not belong in the proof. Which one?', type: 'choice', options: A.split(''), ans: of('odd'), db: -0.3 },
+          { label: 'Put the other six in the right order.', type: 'order', ans: PROOF.map(of), end: of('end'), gen: of('gen'), after: [of('sum'), of('mul')], db: 0.3 }],
+        sol: `The proof:${list(PROOF.map(k => `${V.L[k]} <span class="mut">(${of(k)})</span>`))}${of('odd')} does not belong: ${odd === V.ex ? 'an example is not a proof. Two vectors with numbers say nothing about all the others.' : 'it is true, but it is not one of the conditions.'}<br>${FOUR(V.Rn)}` };
+    } },
+  { id: 'subgap', topic: 'SUB', lesson: 5, b: 0.2, name: 'Subspace proof: what is missing?',
+    gen(r) {
+      const V = space(r), O = { sub: `V ⊆ ${V.Rn}`, zero: '0 ∈ V', gen: 'general x and y (now it is only an example)', sum: 'x + y ∈ V', mul: 'αx ∈ V', end: 'the conclusion' }, opts = PROOF.map(k => O[k]).concat('nothing, it is complete');
+      const G = shuffle(PROOF.concat('none'), r).slice(0, 2), lines = g => (g === 'gen' ? [V.L.sub, V.L.zero, V.ex, V.L.mul.replace(/^/, `Let x = (${X.slice(0, V.n).join(', ')}) ∈ V and α ∈ ℝ. Then `), V.L.end] : PROOF.filter(k => k !== g).map(k => V.L[k]));
+      const why = g => (g === 'none' ? 'nothing is missing: all four conditions and the conclusion are there.' : g === 'gen' ? `x and y have numbers. That is an example, not a proof. Needed: ${V.L.gen} ${V.L.sum}` : `missing is ${g === 'end' ? 'the conclusion' : O[g]}. Needed: ${V.L[g]}`);
+      return { html: `Two students prove that ${V.def} is a subspace of ${V.Rn}. What is missing in each proof?` + G.map((g, i) => `<div class="prfbox"><b>Proof ${i + 1}</b>${list(lines(g))}</div>`).join(''),
+        steps: G.map((g, i) => ({ label: `What is missing in proof ${i + 1}?`, type: 'choice', options: opts, ans: g === 'none' ? opts[6] : O[g] })),
+        sol: G.map((g, i) => `Proof ${i + 1}: ${why(g)}`).join('<br>') + `<br>${FOUR(V.Rn)}` };
+    } },
+  { id: 'subline', topic: 'SUB', lesson: 5, b: 0, name: 'Subspace proof: sums and multiples',
+    gen(r) {
+      const V = space(r), S = ['sum', 'mul'].map(k => ({ k, o: shuffle([V.L[k], ...shuffle(V.bad[k].slice(), r).slice(0, 2)], r) }));
+      return { html: `Let ${V.def}. In the proof that V is a subspace you have written: “${V.L.gen}”`,
+        steps: S.map(({ k, o }) => ({ label: `Which line proves that ${IN[k]}?`, type: 'choice', options: o, ans: V.L[k] })),
+        sol: `Put the new vector into the equation of V, sort it, and use what you know of x and y:${list([V.L.sum, V.L.mul], 'ul')}x and y are not 0. It is their equation that gives 0.` };
+    } }
+];
+const famOf = id => BANK.find(f => f.id === id) || EXTRA.find(f => f.id === id);
 
 /* ---------- 5. Measurement model ---------- */
 const IRT = { a: 1.5, sdB: 0.7, grid: Array.from({ length: 161 }, (_, i) => -4 + i * 0.05) };
@@ -2541,14 +2611,14 @@ IRT.aEff = aOf(IRT.sdB);
 const pStep = (th, b, c, sd = IRT.sdB) => c + (1 - c) / (1 + Math.exp(-aOf(sd) * (th - b)));
 function infoStep(th, b, c, sd = IRT.sdB) { const a = aOf(sd), P = pStep(th, b, c, sd); return a * a * ((P - c) / (1 - c)) ** 2 * (1 - P) / P; }
 const cOf = s => (s.type === 'choice' ? 1 / s.options.length : 0);
-const PROFILE = {}; for (const f of BANK) PROFILE[f.id] = f.gen(rngFrom(7)).steps.map(s => ({ db: s.db || 0, c: cOf(s) }));
+const PROFILE = {}; for (const f of BANK.concat(EXTRA)) PROFILE[f.id] = f.gen(rngFrom(7)).steps.map(s => ({ db: s.db || 0, c: cOf(s) }));
 
 /* The difficulty of every step of every family: it starts at the hand rating (uncertain, sd 0.7) and is learned from
    answers. Each answer updates the difficulty on a grid, integrating over the student's ability in that topic, then the
    ability is updated with the refreshed difficulty (alternating, Elo-like). With one student difficulty and ability are
    partly confounded and the hand rating anchors it; with many students (pooled files) it becomes a real calibration. */
-function defaultCalib() {
-  const c = {}; for (const f of BANK) PROFILE[f.id].forEach((s, i) => { c[`${f.id}:${i}`] = { mu: f.b + s.db, sd: IRT.sdB, n: 0, ok: 0, mu0: f.b + s.db }; });
+function defaultCalib(fams = BANK) {
+  const c = {}; for (const f of fams) PROFILE[f.id].forEach((s, i) => { c[`${f.id}:${i}`] = { mu: f.b + s.db, sd: IRT.sdB, n: 0, ok: 0, mu0: f.b + s.db }; });
   return c;
 }
 function loadCalib(saved) { const c = defaultCalib(); for (const k in saved || {}) if (c[k]) Object.assign(c[k], saved[k]); return c; }
@@ -2626,7 +2696,7 @@ function tips(it) {
       if (e.some(x => x != null && KIND(s).fits(s, it.raws[j], x))) out[j] = `This fits your own answer to ${w.map(L).join(' and ')}: from there you went on correctly. This is not a new mistake.`; });
   } catch (e) {}
   try { // 1. one other number
-    const can = S.map((s, i) => bad[i] && s.type !== 'choice' && s.type !== 'fx' && s.type !== 'con' && !(KIND(s) && KIND(s).input === 'code')); if (!can.some(Boolean)) return out;
+    const can = S.map((s, i) => bad[i] && s.type !== 'choice' && s.type !== 'order' && s.type !== 'fx' && s.type !== 'con' && !(KIND(s) && KIND(s).input === 'code')); if (!can.some(Boolean)) return out;
     const V = others(it).map(v => ({ ...v, hit: S.map((s, i) => can[i] && checkStep(v.steps[i], it.raws[i])) })).filter(v => v.hit.some(Boolean) && !S.some((s, i) => it.results[i] && !empty(it.raws[i]) && s.type !== 'choice' && !checkStep(v.steps[i], it.raws[i])));
     const n = v => v.hit.reduce((a, h, i) => a + (h ? digits(S[i], it.raws[i]) : 0), 0), top = Math.max(0, ...V.map(n)); let best = V.filter(v => n(v) === top); if (top < 4 || !best.length) return out;
     const had = v => it.prev && (' ' + String(it.prev).replace(/<[^>]+>/g, '')).match(new RegExp('[^\\d.,]' + v.to.replace(/[.%]/g, '\\$&') + '(?![\\d]|[.,]\\d)')), known = best.filter(had); if (known.length === 1) best = known; if (best.length > 2) return out;
@@ -2654,7 +2724,9 @@ class Session {
   /* o: { mode: 'fixed' | 'live', seed, through, calib, prior: {mean, sd, topic: {T: {mean, sd}}}, items (fixed), n (live) } */
   constructor(o) {
     this.mode = o.mode; this.r = rngFrom(o.seed || 1); this.through = o.through || 99; this.cal = o.calib || loadCalib();
-    this.fams = famsThrough(this.through); this.topics = Object.keys(TOPICS).filter(t => this.fams.some(f => f.topic === t));
+    this.fams = famsThrough(this.through); this.extra = EXTRA.filter(f => (o.practise || []).includes(f.id)); this.all = this.fams.concat(this.extra); // extra: types the tutor asked for, for this student only; the grade is measured on fams
+    if (this.extra.length) this.cal = Object.assign(defaultCalib(this.extra), this.cal);
+    this.topics = Object.keys(TOPICS).filter(t => this.fams.some(f => f.topic === t));
     const pr = o.prior || {}; this.ab = new Ability(pr.mean ?? 0, pr.sd ?? 1); this.tab = {};
     for (const t of this.topics) { const q = (pr.topic || {})[t]; this.tab[t] = q ? new Ability(q.mean, q.sd) : new Ability(this.ab.mean(), Math.hypot(this.ab.sd(), 0.5)); }
     this.fixed = o.items || null; this.n = this.fixed ? this.fixed.length : (o.n || 12);
@@ -2663,7 +2735,7 @@ class Session {
     this.feedback = this.fixed ? 'end' : 'each'; this.given = 0; this.queue = []; this.items = []; this.recent = [];
     // learning from mistakes: a type answered wrong comes back with new numbers two questions later (spaced, not at once),
     // and types missed before (mocks, earlier rounds) stay "to fix" until right twice in a row. fix: {famId: right streak since the miss}
-    this.due = []; this.back = {}; this.asked = {}; this.fix = {}; for (const [id, n] of Object.entries(o.fix || {})) if (this.fams.some(f => f.id === id)) this.fix[id] = n;
+    this.due = []; this.back = {}; this.asked = {}; this.fix = {}; for (const [id, n] of Object.entries(o.fix || {})) if (this.all.some(f => f.id === id)) this.fix[id] = n;
   }
   topicFams(t) { return this.fams.filter(f => f.topic === t); }
   mastery(t) { return (gradeOf(this.tab[t].mean(), this.cal, this.topicFams(t)) - 1) / 9; } // expected share right, typical question
@@ -2677,24 +2749,27 @@ class Session {
     if (this.given >= this.n) return null;
     if (this.fixed) { const it = this.fixed[this.given++]; return this.prep(BANK.find(f => f.id === it.fam), it); }
     let best = null, bs = -Infinity; const dueNow = this.due.filter(d => d.at <= this.given).map(d => d.id);
-    for (const f of this.fams) {
+    const own = this.extra.filter(f => this.asked[f.id]).length;
+    for (const f of this.all) {
       if ((this.recent.includes(f.id) || (relax < 2 && this.asked[f.id] >= 2)) && !dueNow.includes(f.id)) continue; // at most twice a round (a twin she asks for aside), unless the lessons so far have too few types
+      const mine = this.extra.includes(f), todo = f.id in this.fix; if (mine && !dueNow.includes(f.id) && (todo && !this.asked[f.id] ? this.given < 1 + 3 * own : own)) continue; // asked for by the tutor: all of them once in every round, spread out; when she knows the steps, one a round at most
       const tab = this.tab[f.topic], th = tab.mean(), st = PROFILE[f.id].map((s, i) => ({ k: this.cal[`${f.id}:${i}`], c: s.c }));
       const p = st.reduce((s, x) => s + pStep(th, x.k.mu, x.c, x.k.sd), 0) / st.length;
       const info = st.reduce((s, x) => s + infoStep(th, x.k.mu, x.c, x.k.sd), 0) / st.length;
       let sc = -Math.abs(p - 0.65) + 0.3 * (1 - this.mastery(f.topic)) + 0.2 * tab.sd() + 0.3 * info + 0.05 * this.r();
       if (dueNow.includes(f.id)) sc += 1.5;                                                  // wrong two questions ago: again, new numbers (always wins)
+      else if (mine && todo && !this.asked[f.id]) sc += 1.6;
       else if (f.id in this.fix && !this.due.some(d => d.id === f.id) && !this.items.some(x => x.fam === f.id)) sc += 0.3; // missed before, not fixed yet, not asked in this round
       if (sc > bs) { bs = sc; best = f; }
     }
     if (!best) { this.recent = []; return relax < 2 ? this.select(relax + 1) : null; }
     this.recent.push(best.id); if (this.recent.length > Math.min(5, this.fams.length - 1)) this.recent.shift();
-    const again = best.id in this.fix; this.due = this.due.filter(d => d.id !== best.id); this.asked[best.id] = (this.asked[best.id] || 0) + 1;
+    const again = best.id in this.fix && (!this.extra.includes(best) || !!this.asked[best.id]); this.due = this.due.filter(d => d.id !== best.id); this.asked[best.id] = (this.asked[best.id] || 0) + 1;
     this.given++; return Object.assign(this.prep(best, made(best, this.r, this.through)), again ? { again: true } : {});
   }
   /* the same type with new numbers, right now (the student asked for it after a wrong answer); counts in the round */
   twin(item) {
-    const f = this.fams.find(x => x.id === item.fam); if (!f || this.fixed || this.given >= this.n) return null;
+    const f = this.all.find(x => x.id === item.fam); if (!f || this.fixed || this.given >= this.n) return null;
     this.given++; return Object.assign(this.prep(f, made(f, this.r, this.through)), { again: true, twin: true });
   }
   next(lookahead = 0) {
@@ -2760,11 +2835,12 @@ function fixFrom(sessions, start) { // start: what the tutor saw going wrong in 
 function unread(s, raw) {
   const t = String(raw == null ? '' : raw).trim(); if (!t || s.type === 'choice' || /^[\s;,?.\-]*$/.test(t)) return '';
   const K = PACK && PACK.TYPES[s.type]; try { if (K) return K.unread ? K.unread(s, t) || '' : ''; } catch (e) { return 'Fusion stopped on this: ' + e.message; }
+  if (s.type === 'order') return lettersOf(t).length ? '' : 'Fusion needs the letters of the lines.';
   const z = t.replace(/\?/g, '0'); return (s.type === 'num' ? [parseNum(z)] : parseMat(z).flat()).every(Number.isFinite) ? '' : 'Fusion cannot read this as numbers.';
 }
 
 const api = { tips, unread, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, checkStep, keyOf, answerHtml, hintOf, mat,
-  TOPICS, BANK, TFBANK, IRT, pStep, infoStep, gradeOf, Ability, Session, LESSONS, famsThrough, fixedMocks, MOCK_THROUGH,
+  TOPICS, BANK, EXTRA, famOf, TFBANK, IRT, pStep, infoStep, gradeOf, Ability, Session, LESSONS, famsThrough, fixedMocks, MOCK_THROUGH,
   defaultCalib, loadCalib, learnDifficulty, replayCalib, VERSION: '0.5.0', PACK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Fusion = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3060,7 +3136,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     morning: { ink: '#45293a', mut: '#75605f', line: '#efe0d1', bg: '#f3e5d6', card: '#fffaf4', acc: '#a9502f', edge: '#e5d2c0', soft: '#fbeee0', track: '#f0dfce', lb: 'linear-gradient(180deg,#fff3e4 0,#fbdcbc 48%,#f4b48f 100%)', lt: '#45293a', sh: WARM },
     north: { ink: '#14283f', mut: '#566472', line: '#dfe6ea', bg: '#e1e8ec', card: '#f9fbfc', acc: '#23677e', edge: '#cfdae0', soft: '#edf3f5', track: '#dbe4e8', lb: 'linear-gradient(180deg,#0a162c 0,#12304a 58%,#2b5f68 100%)', lt: '#f2f8f8', sh: COOL },
     garden: { ink: '#1c2c58', mut: '#5e6273', line: '#e5e2d8', bg: '#e7e5dd', card: '#fbfaf6', acc: '#7e601c', edge: '#d8d4c6', soft: '#f3efe3', track: '#e3dfd1', lb: 'linear-gradient(180deg,#1b2d62 0,#26427f 100%)', lt: '#f8f3e4', sh: COOL },
-    line: { ink: '#123c47', mut: '#56676b', line: '#dde5e4', bg: '#e1e8e6', card: '#f9fbfa', acc: '#1c6b7a', edge: '#cddad9', soft: '#ecf3f2', track: '#d9e3e2', lb: 'linear-gradient(180deg,#d5e6ea 0,#eef0e6 62%,#fbe7c3 100%)', lt: '#123c47', sh: COOL }
+    line: { ink: '#123c47', mut: '#56676b', line: '#dde5e4', bg: '#e1e8e6', card: '#f9fbfa', acc: '#1c6b7a', edge: '#cddad9', soft: '#ecf3f2', track: '#d9e3e2', lb: 'linear-gradient(180deg,#d5e6ea 0,#eef0e6 62%,#fbe7c3 100%)', lt: '#123c47', sh: COOL },
+    court: { ink: '#1d3d37', mut: '#5b6359', line: '#e9dfd0', bg: '#ede3d5', card: '#fdfaf4', acc: '#a84f2a', edge: '#dfd2bf', soft: '#f7ede0', track: '#e8dbc8', lb: 'linear-gradient(180deg,#c9e0e4 0,#e9eee2 52%,#fbe9cf 100%)', lt: '#1d3d37', sh: WARM }
   };
   const css = `
 .look{position:relative;overflow:hidden;isolation:isolate;border-radius:28px;margin:0 0 30px;text-align:left}
@@ -3080,6 +3157,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 .look .smoke{animation:lk-smoke 5s ease-in infinite}.look .smoke.b{animation-delay:2.5s}
 .look .beam{transform-box:view-box;transition:transform 1.3s cubic-bezier(.3,1.5,.4,1)}.look .glow{transition:opacity .9s}
 .look .train{transition:transform 2.6s cubic-bezier(.45,.05,.25,1)}.look .hand{transition:transform 1.6s cubic-bezier(.5,0,.2,1)}
+.look .ball{transition:transform 1.25s linear}.look .ball.over{transform:translateX(146px)}.look.hit .bounce{animation:lk-ball 1.25s both}.look .case{transform-box:fill-box;transform-origin:50% 100%}.look.pack .case{animation:lk-case .7s ease both}.look .glass{transform-box:fill-box;transform-origin:50% 100%}.look.cheers .glass{animation:lk-cheers .8s ease both}.look.cheers .glass.b{animation-name:lk-cheersb}
 .lookend{position:relative;overflow:hidden;border-radius:22px;padding:18px 26px;margin:16px 0;font-size:17px;font-weight:500;letter-spacing:-.01em;animation:lk-in .6s ease both}
 .lookback{font-size:13.5px;margin:0 0 14px}
 @keyframes lk-in{from{opacity:0;transform:translateY(6px)}}
@@ -3090,6 +3168,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 @keyframes lk-run{0%{transform:none}46%{transform:translateX(-640px)}46.01%{transform:translateX(560px)}100%{transform:none}}
 @keyframes lk-trot{50%{transform:translateY(-3px) rotate(1.5deg)}}
 @keyframes lk-spark{0%{opacity:1}100%{opacity:0;transform:translate(26px,-30px)}}
+@keyframes lk-ball{0%{transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}36%{transform:translateY(-74px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}72%{transform:none;animation-timing-function:cubic-bezier(.2,.6,.4,1)}86%{transform:translateY(-17px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}100%{transform:none}}
+@keyframes lk-case{30%{transform:translateY(-9px) rotate(-3deg)}60%{transform:rotate(2deg)}}
+@keyframes lk-cheers{40%{transform:translate(3px,-5px) rotate(9deg)}}@keyframes lk-cheersb{40%{transform:translate(-3px,-5px) rotate(-9deg)}}
 @keyframes lk-smoke{0%{opacity:0;transform:none}25%{opacity:.5}100%{opacity:0;transform:translate(12px,-26px)}}
 @media (max-width:560px){.look .tx{padding:20px 20px 0;min-height:196px}.look .hi{font-size:26px}.look .no{font-size:16px}.look .brow{padding-right:84px}.look button.pl{top:13px;right:10px}}
 @media (prefers-reduced-motion:reduce){.look *,.lookend{animation:none!important;transition:none!important}}
@@ -3153,6 +3234,28 @@ ${r} :is(.card,nav a){box-shadow:0 1px 2px ${c.sh}.05),0 14px 34px -20px ${c.sh}
         ${[-174, -61, 52, 165].map(x => door(x, '', 1)).join('')}${[617, 730, 843].map(x => door(x, '', 1)).join('')}${door(281, E('tree', 281, tree(327)))}${door(394, E('lamp', 394, lamp(440)))}${door(507, E('scales', 507, scale(553)))}${R(0, 158, 880, 12, '#14234f')}${R(0, 158, 880, 1.6, G)}`;
     },
     gardenSky: () => `<svg class="sky" aria-hidden="true"><defs><pattern id="lk-star" width="52" height="52" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e3c372" stroke-width="1"><rect x="15" y="15" width="22" height="22"/><rect x="15" y="15" width="22" height="22" transform="rotate(45 26 26)"/><path d="M26 10.400V0M26 41.600V52M10.400 26H0M41.600 26H52M15 15L0 0M37 15L52 0M15 37L0 52M37 37L52 52"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#lk-star)" opacity=".13"/></svg>`,
+    court(w, n) { // a clay court, Europe behind it, a suitcase that gets a sticker for each finished mock or round, a table for friends
+      const F = '#a9c6c4', M = '#8fb2b0', clay = '#c96f45', T = '#fffaf0';
+      const tower = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k})">${pa('M-3 -100H3L7 -62H-7Z', M)}${pa('M-7 -60H7L13 -32H-13Z', M)}${pa('M-13 -29H13C16 -14 22 -5 28 0H16C14 -12 8 -18 0 -18S-14 -12 -16 0H-28C-22 -5 -16 -14 -13 -29Z', M)}${R(-1, -112, 2, 14, M)}${R(-10, -63, 20, 3, M)}${R(-16, -32, 32, 3.500, M)}</g>`;
+      const arches = (x, y, c, dx, a, h) => Array.from({ length: c }, (_, i) => pa(`M${x + i * dx} ${y + h}V${y + a / 2}a${a / 2} ${a / 2} 0 0 1 ${a} 0V${y + h}Z`, '#e4ede2')).join('');
+      const rome = `${pa('M716 128V82Q716 76 724 75L786 72V80L806 84V96L822 100V128Z', F)}${arches(722, 82, 6, 11, 6, 10)}${arches(722, 98, 8, 11.6, 6.500, 11)}${arches(722, 114, 8, 11.6, 6.500, 14)}`;
+      const ben = R(655, 52, 17, 76, M) + pa('M653 52H674L663.500 26Z', M) + ci(663.5, 64, 6, '#eef4ea') + ln('M663.500 64V60M663.500 64H666.500', M, 1.2) + R(674, 102, 30, 26, F);
+      const pisa = `<g transform="translate(66,128) rotate(6)">${R(-12, -78, 24, 78, M, 'rx="1"')}${R(-8, -90, 16, 12, M)}${[-72, -59, -46, -33, -20].map(q => R(-10, q, 20, 2, '#e4ede2') + [-8, -3, 2, 7].map(z => R(z - 1, q + 3.5, 2.4, 6, '#e4ede2')).join('')).join('')}</g>`;
+      const greek = pa('M108 90L150 72L192 90Z', F) + R(110, 91, 80, 4, F) + [114, 127, 140, 153, 166, 179].map(q => R(q, 95, 7, 29, F)).join('') + R(106, 124, 88, 4, F);
+      const mill = `<g transform="translate(236,128)">${pa('M-9 -40H9L14 0H-14Z', M)}${pa('M-10 -40Q0 -56 10 -40Z', M)}${[20, 110, 200, 290].map(a => `<g transform="translate(0,-43) rotate(${a})">${R(-1, -32, 2, 32, M)}${R(1, -31, 6, 23, F)}</g>`).join('')}</g>`;
+      const hill = pa('M0 128V112Q90 96 200 110T430 108T640 112T880 104V128Z', '#c3d6c6') + pa('M0 130V121Q120 113 260 120T520 118T760 121T880 117V130Z', '#6f9478');
+      const court = R(0, 128, 880, 42, clay) + R(0, 128, 880, 3, '#b45d37') + ln('M0 140H880', T, 2, 'opacity=".85"') + ln('M0 165H880', T, 3) + ln('M486 140L462 165', T, 2.4, 'opacity=".85"') + [[30, 150], [120, 157], [205, 148], [640, 151], [700, 158], [770, 147], [842, 155]].map(([a, b]) => ln(`M${a} ${b}h26`, '#b45d37', 1.4, 'opacity=".5"')).join('');
+      let mesh = ''; for (let i = 1; i < 9; i++) mesh += `M${(494 - i * 4.4).toFixed(1)} ${(103 + i * 2.8).toFixed(1)}V${(137 + i * 3).toFixed(1)}`; for (let j = 1; j < 6; j++) mesh += `M494 ${103 + j * 6}L454 ${128 + j * 6.4}`;
+      const net = pa('M494 101L454 126V164L494 138Z', 'rgba(29,61,55,.16)') + ln(mesh, '#1d3d37', 0.9, 'opacity=".55"') + ln('M494 101L454 126', T, 4.6) + R(492, 97, 4, 43, '#1d3d37', 'rx="1.500"') + R(451.5, 121, 4.6, 46, '#1d3d37', 'rx="1.500"');
+      const racket = `<g transform="translate(424,161) rotate(24)">${R(-2.6, -22, 5.2, 22, '#1d3d37', 'rx="2"')}${ln('M0 -21L-6 -31M0 -21L6 -31', '#a84f2a', 2.6)}<ellipse cx="0" cy="-45" rx="12.500" ry="16.500" fill="rgba(255,250,240,.5)" stroke="#a84f2a" stroke-width="3"/>${ln('M-7 -57V-33M-2.400 -60V-30M2.400 -60V-30M7 -57V-33M-11 -51H11M-12 -45H12M-11 -39H11', '#fffaf0', 0.9)}</g>`;
+      const ball = `<g class="ball"><g class="bounce">${ci(402, 154, 7.4, '#d8e04a')}${ln('M397 149q5 5 0 10.500M407 149q-5 5 0 10.500', '#fffef0', 1.3)}<circle class="ring" cx="402" cy="154" r="15"/></g></g>`;
+      const C = [['PAR', '#2f6f86'], ['ROM', '#d9a441'], ['LIS', '#f3e3c3'], ['BCN', '#c4553a'], ['VIE', '#5b7f56'], ['PRG', '#e8d9b8'], ['CPH', '#8f3f4a'], ['ATH', '#3b6ea5']], k = Math.min(n, 8);
+      const st = C.map(([t, c], i) => { const x = 283 + (i % 4) * 24, y = 104 + Math.floor(i / 4) * 24, d = c === '#f3e3c3' || c === '#e8d9b8' || c === '#d9a441'; return i < k ? `<g transform="translate(${x + 11},${y + 9}) rotate(${[-6, 4, -3, 7, 5, -5, 3, -7][i]})">${R(-11.5, -9.5, 23, 19, c, `rx="${i % 3 === 1 ? 9 : 3}" stroke="#fffaf0" stroke-width="1.300"`)}<text y="3" text-anchor="middle" fill="${d ? '#1d3d37' : '#fffaf0'}" style="font:700 8.400px 'Segoe UI',system-ui,sans-serif;letter-spacing:.2px">${t}</text></g>` : R(x + 1, y + 1, 20, 16, 'none', 'rx="3" stroke="#f3dfc0" stroke-width="1" stroke-dasharray="2.500 2.500" opacity=".5"'); }).join('');
+      const bag = `<g class="case">${ln('M316 95V86q0 -4 4 -4h20q4 0 4 4V95', '#5a3a26', 4)}${R(272, 94, 116, 62, '#8a5a3a', 'rx="9"')}${R(272, 94, 116, 62, 'none', 'rx="9" stroke="#5a3a26" stroke-width="2"')}${R(278, 100, 104, 50, '#9b6844', 'rx="5"')}${st}${[290, 362].map(q => R(q, 154, 9, 5, '#3a2618', 'rx="2"')).join('')}<circle class="ring" cx="330" cy="125" r="44"/></g>`;
+      const glass = (x, c, b) => `<g class="glass ${b}">${pa(`M${x} 107h9l-1.200 14h-6.600Z`, c)}${pa(`M${x} 107h9l-.300 3h-8.400Z`, '#fffaf0', 'opacity=".8"')}${ln(`M${x + 5} 109L${x + 8} 100`, '#a84f2a', 1.4)}</g>`;
+      const table = R(580.5, 62, 3, 92, '#5a3a26') + pa('M536 72Q582 34 628 72Q616 68 605 72Q594 68 582 72Q570 68 559 72Q548 68 536 72Z', '#fffaf0') + pa('M559 72Q566 48 582 53Q598 48 605 72Q594 68 582 72Q570 68 559 72Z', '#a84f2a') + glass(560, '#f1c84b', '') + glass(573, '#ef8f6b', 'b') + glass(593, '#a8cf6a', '') + R(548, 121, 68, 4, '#fffaf0', 'rx="2"') + ln('M582 125V152M568 156L582 148L596 156', '#5a3a26', 3) + '<circle class="ring" cx="582" cy="108" r="36"/>';
+      return `${ci(806, 34, 17, '#ffdf9a')}${ln('M250 30q6 -6 12 0q6 -6 12 0M700 26q5 -5 10 0q5 -5 10 0', '#7a9c9a', 1.8, 'opacity=".7"')}${pisa}${greek}${mill}${ben}${rome}${tower(436, 122, 0.95)}${hill}${court}${egg('table', 0, lab(w, 'table'), R(538, 44, 88, 112, 'transparent') + table)}${net}${racket}${egg('case', 0, lab(w, 'case'), R(268, 80, 124, 80, 'transparent') + bag)}${egg('ball', 0, lab(w, 'ball'), R(386, 136, 32, 34, 'transparent') + ball)}`;
+    },
     line(w, n) {
       const far = '#a9c3c6', mid = '#7fa3a9', win = (x, y, c, r, dx, dy, a, b, f) => { let s = ''; for (let i = 0; i < c; i++) for (let j = 0; j < r; j++) s += R(x + i * dx, y + j * dy, a, b, f); return s; };
       const rtm = R(150, 60, 30, 72, mid) + R(156, 46, 30, 40, far) + R(190, 52, 30, 80, mid) + R(184, 70, 30, 30, far) + win(154, 66, 4, 9, 6, 7, 3, 3, '#e8f1ef') + win(194, 58, 4, 10, 6, 7, 3, 3, '#e8f1ef') + R(60, 78, 26, 54, far) + R(92, 66, 20, 66, mid) + R(20, 90, 34, 42, mid) + win(24, 95, 5, 4, 6, 8, 3, 4, '#e8f1ef')
@@ -3193,6 +3296,8 @@ ${r} :is(.card,nav a){box-shadow:0 1px 2px ${c.sh}.05),0 14px 34px -20px ${c.sh}
     if (k === 'scales') b.querySelector('.beam').style.transform = 'rotate(0deg)';
     if (k === 'lamp') { const l = b.querySelector('.glow'); l.setAttribute('opacity', '1'); }
     if (k === 'clock') { b.querySelector('.h').style.transform = 'rotate(300deg)'; b.querySelector('.m').style.transform = 'rotate(720deg)'; }
+    const once = (c, ms) => { b.classList.remove(c); void b.offsetWidth; b.classList.add(c); setTimeout(() => b.classList.remove(c), ms); };
+    if (k === 'ball') { b.querySelector('.ball').classList.toggle('over'); once('hit', 1400); } if (k === 'case') once('pack', 900); if (k === 'table') once('cheers', 1000);
     if (k === 'train') { const t = b.querySelector('.train'), at = +t.dataset.from, far = b.gone ? at : at > 440 ? 318 : 560; b.gone = !b.gone; t.style.transform = `translateX(${far}px)`; }
   }
   function put(at) { // the same banner goes back after the page drew itself again: what was tapped stays
@@ -3202,12 +3307,190 @@ ${r} :is(.card,nav a){box-shadow:0 1px 2px ${c.sh}.05),0 14px 34px -20px ${c.sh}
   }
   const again = () => { paint(); if (last) put(last); };
   root.FusionLook = {
+    own(k, t) { const o = W && W[k]; return o && typeof o[t] === 'string' ? attr(o[t]) : null; },
+    list(k) { const o = W && W[k]; return Array.isArray(o) ? o.filter(x => typeof x === 'string' && /^\w+$/.test(x)) : []; }, // for example `practise`: the question types the tutor asked for, for this student only
+    // something else of this student's own, for example `where`: the lesson and the chapter of a topic
     use(w) { const v = valid(w) ? w : null; if (JSON.stringify(v) === JSON.stringify(W)) return; W = v; node = null; again(); },
     home(n, box) { last = { n: n || 0, box }; if (W) put(last); }, // box: the first thing on the start page that comes under the banner
     end(n, box) { if (!W || plain() || !W.end) return; const e = el('div', `lookend look-${W.look} noprint`, fill(pick(W.end, n - 1), n)); if (W.lang) e.lang = W.lang; box.before(e); }
   };
   paint(); if (root.FusionHub && FusionHub.look) FusionLook.use(FusionHub.look(FusionLook.use));
 })(window);
+
+</script>
+<script>
+/* A worked solution as steps instead of one dense paragraph. Presentation only: FusionSolution.html(sol) takes the HTML string of a
+   solution and gives the same words, in the same order, with blocks around them:
+   - every sentence is a step on its own line, a line the author broke himself (<br>) starts a new group;
+   - a real calculation (a chain with "=", a matrix) stands on its own quiet plate and breaks before "=" on a narrow screen;
+   - "Slope:" at the start of a step is its label, "Check:" or "Not ...:" makes a step a quiet remark, the closing result stands apart;
+   - tables, code, drawings and lists stay exactly as they are.
+   Nothing is split inside brackets, inside markup or after an abbreviation. Markup that is not balanced comes back untouched.
+   test/test_solution.js proves for every question type that no word is lost, added or moved. */
+(function (root) {
+  'use strict';
+  const BLOCK = /^(table|pre|ul|ol|div|svg|p|h[1-6]|blockquote|figure|details|section|hr)$/, VOID = /^(br|hr|img|input|wbr)$/;
+  const ABBR = /^(e\.g|i\.e|s\.t|w\.r\.t|a\.o|vs|cf|approx|resp|std|sig|etc|eq|fig|nr|no|ca|ch|sec|par|p|pp|vol|ex|dr|mr|mrs|ms|prof|st|d\.w\.z|o\.a|m\.b\.t|i\.p\.v|t\.o\.v|z\.o\.z|a\.d\.h\.v|m\.a\.w|n\.a\.v|t\.a\.v|bijv|bv|blz|art|enz|dhr|mevr|incl|excl|min|max|sr|sv)$/i;
+  const NOTE = /^(((quick )?check( with [^:.]{1,30})?|check it|checking|controle|careful|careful with|note|the trap|a trap|trap|a common slip|watch out|remember|beware|mind|tip|let op|de valkuil|valkuil|onthoud|what the exam wants to see|wat het examen wil zien):)/i;
+  const LAST = /^(so|hence|therefore|thus|together|answer|the answer|in total|total|sum|conclusion|dus|daarom|samen|antwoord|conclusie)\b/i;
+  const NEXT = /^(so|and|or|because|which|with|for|since|when|if|that|gives|then|hence|but|where|by|as|not|subject|under|dus|en|of|want|omdat|dan|waar|met|maar|→|⇒|\()/i;
+  const NAMES = /^(det|rank|dim|nul|col|row|ln|log|exp|sqrt|max|min|proj|span|sin|cos|tr|pdp|adj)$/i, SMALL = /^(a|i|so|in|is|if|it|at|on|no|we|by|to|or|of|as|an|be|do|he|me|my|up|us|en|de|je|ze|er|al|om|na|te|ja|nu|ik|op|af|uw)$/i;
+  const REL = /[=≈≤≥≠<>]/, OPER = /^[+\-−–·*×/=≈≠≤≥<>|±:→⇒∈∩∪]+$/;
+  const VALUE = /^[(−+-]?[\d.,]+(\/\d+)?\)?\s*(%|€|\p{L}+)?$/u;
+
+  const ent = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;|&thinsp;/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const seen = h => ent(h.replace(/<b class="sl">[\s\S]*?<\/b>/g, '').replace(/<[^>]+>/g, '')); // what the reader sees of a piece
+
+  /* the pieces at the outer level: words, inline elements (never opened), blocks and breaks; null when the tags do not balance */
+  function pieces(h) {
+    const out = [], re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g, stack = []; let at = 0, from = 0, m;
+    const text = s => { for (const w of s.matchAll(/([ \t\r\f]*)(\n|[^\s]+|$)/g)) if (w[0]) { if (w[2] === '\n') out.push({ t: 'br', sp: '' }); else out.push({ t: w[2] ? 'w' : 'sp', sp: w[1], h: w[2] }); } };
+    while ((m = re.exec(h))) {
+      const [all, close, name] = m, tag = name && name.toLowerCase(); if (!tag) return null; // a comment: leave it all alone
+      if (!stack.length) { text(h.slice(at, m.index)); from = m.index; }
+      const single = VOID.test(tag) || /\/$/.test(m[3]);
+      if (close) { if (stack.pop() !== tag) return null; } else if (!single) stack.push(tag);
+      if (!stack.length) {
+        const html = h.slice(from, re.lastIndex), top = /^<([a-zA-Z][\w-]*)/.exec(html)[1].toLowerCase();
+        if (top === 'br') out.push({ t: 'br', sp: '' });
+        else { const cls = (/^<[^>]*?\bclass="([^"]*)"/.exec(html) || [])[1] || '';
+          out.push({ t: BLOCK.test(top) || (cls !== 'mat' && /<(pre|ul|ol|div|p|svg|br)\b/i.test(html)) || (/<table/i.test(html) && !/class="mat"/.test(html)) ? 'block' : 'el', sp: '', h: html, tag: top, cls }); }
+        at = re.lastIndex;
+      }
+    }
+    if (stack.length) return null; text(h.slice(at));
+    const res = []; let sp = ''; for (const p of out) { if (p.t === 'sp') { sp += p.sp; continue; } p.sp = sp + p.sp; sp = ''; if (p.t === 'w' || p.t === 'el') { p.v = seen(p.h); if (p.tag === 'b' && !p.cls && p.v.length < 19 && /\s/.test(p.v)) p.h = `<span class="fs-b">${p.h}</span>`; } res.push(p); } // "k = 3" stays in one piece
+    return res;
+  }
+
+  /* pieces that touch belong together: "<i>X</i><sub>1</sub>," is one word */
+  function words(ps) {
+    const out = []; for (const p of ps) { const l = out[out.length - 1]; if (l && p.sp === '' && !/^&?nbsp/.test(p.h)) { l.ps.push(p); l.h += p.h; l.v += p.v; } else out.push({ ps: [p], sp: p.sp, h: p.h, v: p.v }); }
+    let d = 0; for (const w of out) { w.d0 = d; for (const c of w.v) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d = Math.max(0, d - 1); } w.d = d; w.m = isMath(w); }
+    out.forEach((w, i) => { if (!/^\(*[AaIi]\)*[,;:.]?$/.test(w.v)) return; const p = out[i - 1], n = out[i + 1]; w.m = !!(n && /^[=≈≤≥≠<>+−·⇔]$/.test(n.v) && w.v.length < 3) || !!(p && p.m && (OPER.test(p.v) || NAMES.test(p.v))); }); // "A = ..." is the matrix, "A swap" is not
+    const op = w => !!w && /^[=≈+−–*·×/]$/.test(w.v); out.forEach((w, i) => { if (!w.m && /^\(*\p{L}+\)*[,;.]?$/u.test(w.v) && w.ps.every(p => p.t === 'w') && (!i || op(out[i - 1])) && (op(out[i + 1]) || (i > 1 && (i === out.length - 1 || /[).,;]$/.test(w.v))))) w.m = true; }); // Odds / (1 + Odds)
+    out.open = d; return out;
+  }
+  const isEl = (p, re) => p.t === 'el' && re.test(p.cls);
+  function isMath(w) {
+    if (w.ps.some(p => p.t === 'el' && (p.tag === 'code' || /\bmut\b/.test(p.cls)))) return false;
+    if (w.ps.some(p => isEl(p, /^(m|m nw|mat|fr|rt)$/))) return !w.ps.some(p => p.t === 'w' && /\p{L}{3,}/u.test(p.v));
+    const b = w.ps.find(p => p.t === 'el' && p.tag === 'b' && !p.cls); if (b && (VALUE.test(b.v.trim()) || (/\d/.test(b.v) && !/\p{L}{2,}/u.test(b.v)))) return true; if (b && !/^\S{1,14}$/.test(b.v)) return false;
+    const v = w.ps.map(p => (/^su[bp]$/.test(p.tag || '') && w.ps.length > 1 ? '' : p.v)).join('').replace(/[,;:.!?]+$/, ''); if (!v) return false; if (w.ps.length > 1 && w.ps.some(p => p.tag === 'sub') && /^\(*[\p{L}\d]{1,3}\)*$/u.test(v)) return true; // F with inc under it if (OPER.test(v)) return true;
+    for (const run of v.replace(/ᵀ/g, ' ').match(/\p{L}+/gu) || []) if (run.length > 2 && !NAMES.test(run) && !/^[A-Z]{2,3}$/.test(run)) return false;
+    if (/^\(*\p{L}+\((?!s\))/u.test(v)) return true; // f(x), det(A
+    if (/[^\p{L}\p{N}\s'’"“”.,;:!?()-]/u.test(v) || /[\d²³¹⁰-⁹₀-₉⁻ᵀ]/.test(v)) return true;
+    return !SMALL.test(v) && /^\(*\p{L}{1,2}\)*'*$/u.test(v) ? /^\(*\p{L}\)*'*$/u.test(v) || /\p{Lu}/u.test(v) : /^\(*\p{L}(\(\p{L}\))?\)*'*$/u.test(v) && !SMALL.test(v) || NAMES.test(v);
+  }
+
+  /* one line of the author cut into sentences */
+  function sentences(ws) {
+    if (ws.open) return [ws]; // brackets that never close: hands off
+    const out = [[]]; ws.forEach((w, i) => {
+      const cur = out[out.length - 1], n = ws[i + 1]; cur.push(w); if (!n || w.d) return;
+      const tail = w.v.replace(/["”’')\]]+$/, ''); if (!/[.!?]$/.test(tail)) return;
+      const bare = tail.replace(/^["“‘'(\[]+/, '').replace(/[.!?]+$/, ''); if (/\.$/.test(tail) && (ABBR.test(bare) || (cur.length === 1 && /^(\d{1,2}|[A-Za-z])$/.test(bare)))) return;
+      if (/…$/.test(tail) && !/\p{Lu}/u.test(n.v[0] || '')) return;
+      const low = /^["“‘'(\[]*\p{Ll}/u.test(n.v); if (low && !(n.ps[0].t === 'el' || n.m)) return; // "nrow counts" after a full stop stays; x, <code>…</code> may open a sentence
+      if (n.ps[0].t === 'w' && /^[.,;:)=]/.test(n.v)) return;
+      out.push([]);
+    }); return out.filter(s => s.length);
+  }
+
+  const denied = s => { if (!/^(Not|Niet)$/.test(s[0].v)) return false; const i = s.findIndex(w => !w.d && /:$/.test(w.v)); return i > 0 && s.slice(1, i + 1).every(w => w.m || w.ps[0].tag === 'code'); }; // "Not 18/(6x): ..."
+  const note = s => NOTE.test(vis(s)) || denied(s) || (/^\(/.test(s[0].v) && s.every((w, i) => (i < s.length - 1 ? w.d > 0 : /\)[.!?]?$/.test(w.v)))); // a remark, or a whole sentence between brackets
+  const raw = ws => ws.map((w, i) => (i ? w.sp : '') + w.h).join(''), vis = ws => ws.map((w, i) => (i ? w.sp || '' : '') + w.v).join('').trim();
+  const div = (c, h) => `<div class="${c}">${h}</div>`;
+
+  /* a chain breaks before a relation sign: every "= part" is one piece that wraps as a whole */
+  function chain(h) {
+    const ps = pieces(h); if (!ps || ps.some(p => p.t === 'br' || p.t === 'block')) return h;
+    const ws = words(ps), into = p => { const m = p.cls === 'm' && /^(<span class="m">)([\s\S]*)(<\/span>)$/.exec(p.h); return m ? m[1] + chain(m[2]) + m[3] : p.h; }; let out = '', open = false;
+    const upto = i => { let n = 0; for (let j = i; j < ws.length && (j === i || ws[j].d0 || !/^[=≈≤≥⇔]$/.test(ws[j].v)); j++) { n += ws[j].v.length + 1; if (!ws[j].d && /[,;]$/.test(ws[j].v)) break; } return n; };
+    ws.forEach((w, i) => {
+      if (i && !w.d0 && /^[=≈≤≥⇔]$/.test(w.v)) { const n = upto(i); out += (open ? '</span>' : '') + w.sp + `<span class="${n < 29 ? 'fs-q' : n < 75 ? 'fs-q fs-w' : 'fs-w'}">`; open = true; } else if (i) out += w.sp;
+      out += w.ps.map(into).join(''); if (open && !w.d && /[,;]$/.test(w.v)) { out += '</span>'; open = false; }
+    }); return out + (open ? '</span>' : '');
+  }
+
+  /* the calculations of one sentence: [from, to) of the words that form a chain worth its own line */
+  function runs(ws, brief) { // brief: a step that fits on one line keeps its small sums in the line
+    const out = []; let i = 0;
+    while (i < ws.length) {
+      if (!ws[i].m) { i++; continue; }
+      let j = i; const d = ws[i].d0; while (j < ws.length && ws[j].m) { const w = ws[j++]; if (w.d === d && /[,;:.!?]$/.test(w.v)) break; }
+      let a = i, b = j; i = j;
+      while (a < b && OPER.test(ws[a].v)) a++; const lone = w => /^\(*\p{L}\)*$/u.test(w.v); while (a < b - 1 && lone(ws[a]) && !OPER.test(ws[a + 1].v)) a++;
+      if (b - a < 1 || d || ws[b - 1].d !== d || OPER.test(ws[b - 1].v)) continue;
+      const v = vis(ws.slice(a, b)), rel = (v.match(/[=≈≤≥≠<>]/g) || []).length, matrix = ws.slice(a, b).some(w => /class="mat"/.test(w.h)); if (!rel && !(matrix && b - a === 1)) continue;
+      const n = ws[b], tied = n && !/[,;:.!?]$/.test(ws[b - 1].v) && !NEXT.test(n.v); if (/^[=≈≤≥≠<>]/.test(v)) continue; // "= 5500 euro a year": the words after it belong to it
+      out.push({ a, b, tied, sum: matrix || v.length > 17, long: matrix || v.length > 29 });
+    }
+    const res = []; for (let k = 0; k < out.length;) { let l = k; while (out[l + 1] && out[l + 1].a === out[l].b) l++; // "x + y ≥ 3, 2x ≥ 5, y ≥ 0": a row of conditions stays together
+      if (l - k > 1 && !out[l].tied) res.push([out[k].a, out[l].b]); else for (let q = k; q <= l; q++) if (out[q].sum && !out[q].tied) res.push([out[q].a, out[q].b]); k = l + 1; }
+    return brief && !out.some(o => o.long && !o.tied) ? [] : res;
+  }
+
+  /* one step: its label, its words and its calculations, each on their own line */
+  function step(ws, cls, result) {
+    let head = '', k = 0; const all = vis(ws);
+    for (let i = 0; i < Math.min(5, ws.length - 1); i++) { const w = ws[i]; if (w.m && !(i && /^\d{0,2}:?$|^[A-Z]:$/.test(w.v)) || w.d || w.ps.some(p => p.t === 'el' && p.tag !== 'b') || /[.,;!?]$/.test(w.v)) break;
+      if (/:$/.test(w.v)) { const l = vis(ws.slice(0, i + 1)); if (l.length <= 22 && i < 3 && /^["“]?[\p{Lu}\d]/u.test(l) && !ws.some((x, j) => j > i && /:$/.test(x.v) && j > i + 1 && ws[j - 1].v === ws[0].v)) k = i + 1; break; } }
+    if (k) head = `<span class="fs-k">${raw(ws.slice(0, k))}</span>`;
+    const rest = ws.slice(k), lines = [], join = (h, s) => (h ? h + (s[0] ? s[0].sp || ' ' : '') : '') + raw(s);
+    const semis = rest.reduce((a, w, i) => (!w.d && /;$/.test(w.v) && i < rest.length - 1 ? [...a, i + 1] : a), []);
+    if (semis.length > 1 && all.length > 70) { // "corner: value; corner: value; ...": a small list
+      const cut = [0, ...semis, rest.length], parts = cut.slice(1).map((e, i) => rest.slice(cut[i], e)); let lead = 0;
+      if (!k) { const c = parts[0].findIndex(w => !w.d && /:$/.test(w.v) && !w.m); if (c >= 0 && c < parts[0].length - 1) lead = c + 1; }
+      if (lead) lines.push(div('fs-t', raw(parts[0].slice(0, lead)))); else if (head) lines.push(div('fs-t', head));
+      parts[0] = parts[0].slice(lead); return div(cls, lines.join('') + parts.map(p => div('fs-i', raw(p))).join(''));
+    }
+    const rs = runs(rest, all.length < 59);
+    if (!rs.length) { const whole = !k && rest.every(w => w.m) && REL.test(all) && all.length > 12; return div(cls, div(whole ? 'fs-c' : 'fs-t', whole ? chain(raw(rest)) : join(head, rest))); }
+    let at = 0; rs.forEach(([a, b], i) => {
+      const lead = rest.slice(at, a), lv = vis(lead); let pre = '', used = head && !at;
+      if (lv.length > 16 || (used && lv) || lead.some(w => w.m)) { lines.push(div('fs-t', join(used ? head : '', lead))); used = false; } else pre = (used ? head : '') + (lv ? `<span class="fs-l">${raw(lead)}</span>` : '');
+      const next = rs[i + 1] ? rs[i + 1][0] : rest.length, tail = rest.slice(b, next), tv = vis(tail); let e = b, post = '';
+      if (tail.length && !rs[i + 1] && tv.length <= 14 && !(result && /<b>/.test(raw(tail)))) { post = tail[0].sp + (tail.some(w => w.m) ? raw(tail) : `<span class="fs-l">${raw(tail)}</span>`); e = next; }
+      lines.push(div('fs-c', (pre ? pre + (rest[a].sp || ' ') : '') + chain(raw(rest.slice(a, b))) + post)); at = e;
+    });
+    if (at < rest.length) { const s = rest.slice(at), v = vis(s); lines.push(div(/^\([^()]*\)[.,]?$/.test(v) ? 'fs-t fs-l' : 'fs-t', raw(s))); } return div(cls, lines.join(''));
+  }
+
+  function html(sol) {
+    const src = String(sol == null ? '' : sol); let ps; try { ps = pieces(src); } catch (e) { ps = null; } if (!ps) return src;
+    const groups = [[]]; for (const p of ps) { if (p.t === 'br') groups.push([]); else if (p.t === 'block') groups.push(p, []); else groups[groups.length - 1].push(p); }
+    const parts = groups.filter(g => !Array.isArray(g) || g.length).map(g => (Array.isArray(g) ? sentences(words(g)) : g)); if (!parts.length) return src;
+    const text = parts.filter(Array.isArray), total = text.reduce((n, g) => n + g.length, 0), plain = g => g.every(s => s.every(w => w.ps.every(p => p.t === 'w') && !/[=<>√²]/.test(w.v)));
+    const quiet = g => text.length > 1 && note(g[0]), hush = (g, s) => note(s) || quiet(g); // "The trap: ..." keeps its whole line quiet
+    const out = []; let end = null; for (const g of text) for (const s of g) if (!hush(g, s)) end = s;
+    const last = parts[parts.length - 1], sure = end && total > 1 && Array.isArray(last) && last.includes(end) && last.slice(last.indexOf(end) + 1).every(s => hush(last, s)); // the last step, but for remarks
+    const told = s => s.some(w => w.ps.some(p => p.t === 'el' && p.tag === 'b' && !p.cls && (VALUE.test(p.v.trim()) || REL.test(p.v)))); // an answer the author made bold
+    const result = sure && (LAST.test(vis(end)) || (told(end) && !text.some(g => g.some(s => s !== end && told(s))))) ? end : null;
+    parts.forEach((g, i) => {
+      if (!Array.isArray(g)) { out.push(g.h); return; }
+      const big = i && Array.isArray(parts[i - 1]) && (g.length > 1 || parts[i - 1].length > 1) ? ' fs-g' : '';
+      if (plain(g) && g.length < 3 && total < 3) { out.push(div('fs-s' + big, div('fs-t', raw(g.flat())))); return; } // two sentences of plain words are a paragraph, not steps
+      g.forEach((s, j) => { const v = vis(s), num = !j && /^\(?\d{1,2}[.)]\s/.test(v); out.push(step(s, 'fs-s' + (j ? '' : big) + (num ? ' fs-h' : '') + (s === result ? ' fs-r' : hush(g, s) ? ' fs-n' : ''), s === result)); });
+    });
+    return div('fsol', out.join(''));
+  }
+
+  const css = `
+.fsol{line-height:1.55}.sol>b:has(+.fsol),.sol>b:has(+br+.fsol){display:block;font-size:13.5px;font-weight:500;color:var(--mut);margin-bottom:6px}.sol>b+br:has(+.fsol){display:none}
+.fs-s{margin-top:.6em}.fs-s.fs-g{margin-top:1em}.fsol>:first-child{margin-top:0}.fsol>:last-child{margin-bottom:0}
+.fs-k{font-weight:600}.fs-k b{font-weight:inherit}.fs-b{white-space:nowrap}.fs-l{color:var(--mut)}
+.fs-c{margin:.4em 0;padding:.5em .85em .5em 2.05em;text-indent:-1.2em;background:var(--card);border-radius:12px;overflow-x:auto;font-variant-numeric:tabular-nums}
+.fs-c *{text-indent:0}.fs-q{display:inline-block;max-width:100%}@media(max-width:620px){.fs-w{display:inline}}.fs-s>.fs-c:first-child{margin-top:0}.fs-s>.fs-c:last-child{margin-bottom:0}
+.fs-i{padding-left:1.1em;margin-top:.2em}.fs-h>.fs-t:first-child{padding-left:1.3em;text-indent:-1.3em}.fs-h>.fs-t *{text-indent:0}.fs-h>:not(:first-child){margin-left:1.3em}
+.fsol .fr{display:inline-block;vertical-align:middle;text-align:center;line-height:1.25;margin:0 .15em;font-size:.94em;text-indent:0;white-space:nowrap}.fsol .fr>span{display:block;padding:0 .25em}.fsol .fr>.sl{display:block;height:0;overflow:hidden}.fsol .fr>span:first-child{border-bottom:1.2px solid currentColor}.fsol .sl{font-size:0;font-weight:400}
+.fs-n{color:var(--mut);font-size:.94em}.fs-n .fs-k{font-weight:500}
+.fs-r{border-top:1px solid var(--edge,var(--line));padding-top:.7em;margin-top:.85em!important}
+@media print{.fs-s{break-inside:avoid;margin-top:.35em}.fs-s.fs-g{margin-top:.6em}.fs-c{padding-top:.15em;padding-bottom:.15em;background:none;border-left:1.5px solid var(--edge,#ccc);border-radius:0;overflow:visible}}`;
+  if (typeof document !== 'undefined' && document.head) { const st = document.createElement('style'); st.id = 'fs-css'; st.textContent = css; document.head.append(st); }
+  const api = { html, css, seen };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FusionSolution = api;
+})(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
@@ -3225,6 +3508,9 @@ const save = fn => { const h = store.get(); fn(h); h.saved = FusionHub.now(); if
 const chip = document.createElement('div'); chip.className = 'hubchip'; chip.hidden = true; document.body.append(chip);
 FusionHub.on(st => { chip.hidden = !FusionHub.key(); chip.className = 'hubchip' + (/offline|badkey/.test(st) ? ' off' : ''); chip.textContent = ({ connecting: 'Connecting…', saving: 'Saving…', saved: '✓ Saved in your Fusion account', offline: 'Offline: saved on this device for now', badkey: 'This link is not active any more', ask: 'One question first: see the top of the page' })[st] || ''; });
 let atHome = false, playing = false, pend = {};
+const asked = () => (window.FusionLook && FusionLook.list ? FusionLook.list('practise') : []).filter(id => F.famOf && F.famOf(id)), seedOf = h => ({ ...Object.fromEntries(asked().map(id => [id, 0])), ...(h.seedFix || {}) }); // question types the tutor asked for, for this student only
+const neat = h => (window.FusionSolution ? FusionSolution.html(String(h || '')) : ' ' + (h || '')); // a solution as steps (solution.js)
+const opened = h => String(h).replace(/<details class="lines">/g, '<details class="lines" open>');
 const throwAway = h => { if (h.inprog) { h.gone = (h.gone || []).concat([h.inprog.sid]); delete h.inprog; } };
 /* more than one unfinished mock or round (started on two devices): the one she is at in front, the others parked */
 const front = (h, sid) => { const all = [h.inprog, ...(h.parked || [])].filter(Boolean), q = sid ? all.find(x => x.sid === sid) : all[0], rest = all.filter(x => x !== q); if (!q) return null; h.inprog = q; if (rest.length) h.parked = rest; else delete h.parked; return q; };
@@ -3334,7 +3620,7 @@ function home() {
       <div>${U ? U.mock : `${MOCKS[i].length} questions on lessons 1 to ${F.MOCK_THROUGH}, like a real paper. No calculator, about 90 minutes.`}</div>
       ${d ? `<div class="mut" style="margin-top:6px">${d.right}/${d.steps} steps right on ${d.date.slice(0, 10)}. ${(h.sessions || []).some(r => r.kind === k && canLook(r)) ? `<a href="#" data-look="${k}">Look at it again</a>` : ''}</div>` : ''}
       <div class="row"><button ${i === 1 && !done.A ? 'class="ghost"' : ''} data-go="${k}">${d ? 'Do it again' : 'Start mock ' + k}</button></div></div>`; };
-  const ready = done.A && done.B, inLive = F.famsThrough(through()), nfix = ready ? Object.keys(F.fixFrom(h.sessions, h.seedFix)).filter(id => inLive.some(f => f.id === id)).length : 0;
+  const ready = done.A && done.B, inLive = F.famsThrough(through()), nfix = ready ? Object.keys(F.fixFrom(h.sessions, seedOf(h))).filter(id => inLive.some(f => f.id === id) || asked().includes(id)).length : 0;
   $('#app').innerHTML = `${U && U.back ? `<a class="back" href="${U.back}">‹ All subjects</a>` : ''}<h1>Fusion <span class="mut">· ${U ? U.title : 'Linear Algebra'}</span></h1>
   <div class="lead">Two mocks show where you are. Then Fusion live adapts to you, question by question.</div>
   ${ip ? `<div class="card notice"><h2 style="margin-top:0">Unfinished: ${ip.go === 'live' ? 'a Fusion live round' : 'mock ' + ip.go}</h2><div>${ip.answers.length} question${ip.answers.length === 1 ? '' : 's'} answered, started ${ip.started.slice(0, 10)}. It was kept for you${FusionHub.key() ? ', on every device with your link' : ''}: go on where you stopped.</div><div class="row"><button id="resume">Go on</button><button class="ghost" id="drop">Throw it away</button></div></div>` : ''}
@@ -3375,12 +3661,12 @@ function start(go, resume) {
   const prior = ip ? ip.prior : pr ? Object.assign(wid(pr), { topic: Object.fromEntries(Object.entries(pr.topic || {}).map(([t, q]) => [t, wid(q)])) }) : null;
   const live = go === 'live';
   const seed = ip ? ip.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0, thr = ip ? ip.through : live ? through() : F.MOCK_THROUGH, shadow0 = ip ? ip.shadow : h.calibLearned || null;
-  const fix = ip ? ip.fix || {} : live ? F.fixFrom(h.sessions, h.seedFix) : {}; // the types she missed before (mocks and rounds) and has not fixed yet
-  S = new F.Session({ mode: live ? 'live' : 'fixed', seed, through: thr, calib: BANK_CAL(), shadow: F.loadCalib(shadow0), prior, items: live ? null : MOCKS[NAMES.indexOf(go)], n: 12, fix });
+  const fix = ip ? ip.fix || {} : live ? F.fixFrom(h.sessions, seedOf(h)) : {}, practise = ip ? ip.practise || [] : live ? asked() : []; // the types she missed before (mocks and rounds) and has not fixed yet
+  S = new F.Session({ mode: live ? 'live' : 'fixed', seed, through: thr, calib: BANK_CAL(), shadow: F.loadCalib(shadow0), prior, items: live ? null : MOCKS[NAMES.indexOf(go)], n: 12, fix, practise });
   S.go = go; PHOTOS = []; startedAt = ip ? ip.started : new Date().toISOString(); S.t00 = Date.now() - 1000 * (ip ? ip.secs || 0 : 0);
   S.sid = ip ? ip.sid : `${anonId()}-${go}-${startedAt.slice(0, 19).replace(/[:T]/g, '-')}`;
   if (ip) { let k = 0; for (const a of ip.answers) { const it = a.tw ? S.twin(S.items[S.items.length - 1] || {}) : S.next(LOOKAHEAD); if (!it) break; if (a.fam && a.fam !== it.fam) { S.queue.unshift(it); save(x => { x.inprog.answers = x.inprog.answers.slice(0, k); }); break; } S.answer(it, a.raws, a.secs); k++; } lateWork(S.items.slice(), S.sid, go).catch(console.error); } // the questions changed since then: go on from the last one that is the same
-  else save(x => { if (x.inprog) x.parked = [x.inprog, ...(x.parked || [])]; x.inprog = { go, seed, prior, through: thr, shadow: shadow0, fix, started: startedAt, sid: S.sid, answers: [], secs: 0 }; });
+  else save(x => { if (x.inprog) x.parked = [x.inprog, ...(x.parked || [])]; x.inprog = { go, seed, prior, through: thr, shadow: shadow0, fix, ...(practise.length ? { practise } : {}), started: startedAt, sid: S.sid, answers: [], secs: 0 }; });
   clearInterval(tick); tick = setInterval(() => { const el = $('#clock'); if (el) el.textContent = clock(); }, 1000);
   nextQ();
 }
@@ -3418,7 +3704,8 @@ function inputFor(s, i) {
     case 'vec': case 'set': case 'eigvec': case 'parallel': return `(${cells(s.ans.length, 0)})`;
     case 'mat': return `<span class="grid">${s.ans.map((r, k) => `<div>${cells(r.length, k)}</div>`).join('')}</span>`;
     case 'basis': case 'spanbasis': return `<input class="t" data-s="${i}" data-r="0" data-c="0" autocomplete="off" placeholder="1, 0, -2; 0, 1, 3"><div class="readas mut small" id="ra${i}"></div>`;
-    case 'choice': return P ? `<span class="choice${s.options.some(o => o.length > 16) ? ' col' : ''}">${s.options.map(o => `<label><input type="radio" name="s${i}" value="${escapeHtml(o)}"> ${escapeHtml(o)}</label>`).join('')}</span>` : `<span class="choice">${s.options.map(o => `<label><input type="radio" name="s${i}" value="${o}"> ${o}</label>`).join('')}</span>`;
+    case 'order': return `<input class="t" data-s="${i}" data-r="0" data-c="0" autocomplete="off" autocapitalize="characters" placeholder="for example B, A, D">`;
+    case 'choice': return P || s.options.some(o => o.length > 5) ? `<span class="choice${s.options.some(o => o.length > 16) ? ' col' : ''}">${s.options.map(o => `<label><input type="radio" name="s${i}" value="${escapeHtml(o)}"> ${escapeHtml(o)}</label>`).join('')}</span>` : `<span class="choice">${s.options.map(o => `<label><input type="radio" name="s${i}" value="${o}"> ${o}</label>`).join('')}</span>`;
   }
 }
 function readAs(v) {
@@ -3432,7 +3719,7 @@ function readRaw(s, i) {
   if (KT(s)) { const v = boxes(i).map(e => e.value.trim()); return !v.some(Boolean) ? '' : KT(s).input === 'cells' ? v.map(x => x.replace(/;/g, ',') || '?').join(' ; ') : v[0]; }
   const rows = {}; $$(`[data-s="${i}"]`).forEach(el => { (rows[el.dataset.r] = rows[el.dataset.r] || [])[+el.dataset.c] = el.value.trim() || '?'; });
   const R = Object.keys(rows).sort((a, b) => a - b).map(k => rows[k]);
-  if (s.type === 'num' || s.type === 'basis' || s.type === 'spanbasis') return R[0][0] === '?' ? '' : R[0][0];
+  if (['num', 'order', 'basis', 'spanbasis'].includes(s.type)) return R[0][0] === '?' ? '' : R[0][0];
   if (s.type === 'mat') return R.map(r => r.join(' ')).join('; ');
   return R[0].join(', ');
 }
@@ -3443,8 +3730,9 @@ function nextQ() {
   $('#app').innerHTML = band() + `<div class="card">
     <div class="eyebrow">Question ${S.items.length + 1} of ${S.n} · ${F.TOPICS[cur.topic]}${cur.again ? ' · again, with new numbers' : ''}</div>
     <div class="qtext">${cur.html}</div>
-    ${cur.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div>${inputFor(s, i)}${HINT[s.type] ? `<div class="hint mut">${HINT[s.type]}</div>` : ''}</div>`).join('')}
-    <div class="row" style="margin-top:14px"><label class="phbtn">${CAM}Add picture<input type="file" id="phq" accept="image/*" multiple style="display:none"></label></div><div class="thq" id="thq"></div><div id="rdn" role="status"></div>
+    <div class="row way"><label class="phbtn">${CAM}Add picture<input type="file" id="phq" accept="image/*" multiple style="display:none"></label><span class="mut">${canRead() ? 'of your answer on paper, or type it below' : 'of your working; your answers go in the boxes'}</span></div><div class="thq" id="thq"></div>
+    ${cur.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div><div data-in="${i}">${inputFor(s, i)}${HINT[s.type] ? `<div class="hint mut">${HINT[s.type]}</div>` : ''}</div><div class="got" data-got="${i}"></div></div>`).join('')}
+    <div id="rdn" role="status"></div>
     <div class="row"><button id="sub">Submit</button>${S.go === 'live' && S.items.length ? '<button class="ghost" id="stop">Stop here</button>' : ''}</div></div>`;
   const it0 = cur, S0 = S, qn = S.items.length + 1, thq = async () => { const a = (await FusionHub.idb.get(phKey(S.sid, qn)).catch(() => null)) || [], box = $('#thq'); if (!box) return; box.innerHTML = a.map((p, j) => `<div class="th"><img src="${p}" alt="Photo ${j + 1}"><button class="ghost x" data-x="${j}" aria-label="Remove this photo">×</button></div>`).join(''); $$('#thq [data-x]').forEach(b => b.onclick = async () => { a.splice(+b.dataset.x, 1); await FusionHub.idb.put(phKey(S.sid, qn), a); if (!a.length && S.phq) S.phq.delete(qn); thq(); if (S === S0 && cur === it0) { uncopy(it0); fillFromPhoto(it0, S0, qn); } }); };
   $('#phq').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; const SS = S; SS.phq = SS.phq || new Set(); SS.phq.add(qn); const it = cur; uncopy(it); if (canRead() && emptySteps(it).length) reading(it, 'busy'); $('#thq').insertAdjacentHTML('beforeend', '<span class="mut">Adding…</span>');
@@ -3460,19 +3748,29 @@ function nextQ() {
   $$('#app .readas:not([data-live])').forEach(d => { const el = d.previousElementSibling; el.oninput = () => { d.innerHTML = readAs(el.value); }; });
   window.scrollTo(0, 0);
 }
-/* ---------- answers written on paper: read from the photo into the EMPTY boxes; the student looks and submits, the exact check marks the boxes ---------- */
+/* ---------- answers written on paper: a picture is enough. It is read into the EMPTY boxes, the boxes make place for "From your picture: ...", and the exact check marks that.
+   What cannot be found is asked for, that part only; and a right answer on paper always counts (rightOnPaper) ---------- */
 let canRead = () => !!FusionHub.key(), readWork = b => FusionHub.read(b);
 const boxes = i => $$(`#app [data-s="${i}"]`), emptyRaw = (r, i) => r === '' || (KT(cur.steps[i]) && KT(cur.steps[i]).input !== 'cells' ? false : /\?/.test(r));
 const emptySteps = it => it.steps.map((s, i) => i).filter(i => (it.steps[i].type === 'choice' ? !$(`input[name=s${i}]:checked`) : boxes(i).every(e => !e.value.trim())));
-const shapeOf = s => KT(s) ? opt(KT(s).shape, s) : ({ num: 'one number', vec: `${(s.ans || []).length} numbers`, set: `${(s.ans || []).length} numbers`, eigvec: `one vector of ${(s.ans || []).length} numbers`, parallel: `one vector of ${(s.ans || []).length} numbers`, mat: 'a matrix, row by row', basis: 'the vectors, as many as are written', spanbasis: 'the vectors, as many as are written', choice: 'one of: ' + (s.options || []).join(', ') })[s.type];
-function reading(it, state, filled = 0) {
-  it.rd = { state, asked: false }; const d = $('#rdn'); if (!d || cur !== it) return; d.className = state === 'busy' ? 'mut' : '';
-  d.innerHTML = { busy: 'Reading your picture…', filled: '<b>Copied from your picture. Is it what you wrote?</b> Correct it if needed, then Submit.', none: '<b>No answer found in the picture.</b> Type your answers in the boxes.', fail: '<b>The picture could not be read right now.</b> Type your answers in the boxes.', typed: '' }[state];
+const shapeOf = s => KT(s) ? opt(KT(s).shape, s) : ({ num: 'one number', vec: `${(s.ans || []).length} numbers`, set: `${(s.ans || []).length} numbers`, eigvec: `one vector of ${(s.ans || []).length} numbers`, parallel: `one vector of ${(s.ans || []).length} numbers`, mat: 'a matrix, row by row', basis: 'the vectors, as many as are written', spanbasis: 'the vectors, as many as are written', order: 'the letters of the lines in order, like B, A, D', choice: 'one of: ' + (s.options || []).join(', ') })[s.type];
+const letters = a => a.map(i => `(${'abcdefgh'[i]})`).join(' and '), linkBtn = (id, t) => `<button class="lnk" id="${id}" type="button">${t}</button>`;
+const showRaw = (s, i) => { const r = readRaw(s, i), K = KT(s); try { if (K) return K.input === 'code' ? `<pre class="rcode mine">${escapeHtml(r)}</pre>` : K.live ? K.live(s, r) || escapeHtml(r) : `<b>${escapeHtml(r)}</b>`; if (s.type === 'mat') return F.mat(F.parseMat(r)); if (s.type === 'basis' || s.type === 'spanbasis') return F.parseMat(r).map(v => F.mat(v.map(x => [x]))).join(' '); } catch (e) {} return `<b>${escapeHtml(['vec', 'set', 'eigvec', 'parallel'].includes(s.type) ? `(${r})` : r)}</b>`; };
+function reading(it, state) {
+  it.rd = { state }; if (cur !== it || !$('#rdn')) return; const go = it.go && state !== 'busy'; if (go) it.go = false; paintGot(it); if (!go) return; if (emptySteps(it).length) mayGo(it.steps.map((s, i) => readRaw(s, i))); else submit(); // Submit was pressed while it was being read
+}
+function paintGot(it) { // per part: what the picture says instead of the boxes, or why the boxes are still there
+  const d = $('#rdn'), st = (it.rd || {}).state, miss = emptySteps(it), ph = st && st !== 'typed'; let copied = 0; if (!d) return;
+  it.steps.forEach((s, i) => { const box = $(`[data-in="${i}"]`), g = $(`[data-got="${i}"]`), E = s.type === 'choice' ? $$(`input[name=s${i}]:checked`) : boxes(i), mine = ph && E.length && E.every(e => e.dataset.copy !== undefined && e.value === e.dataset.copy), wait = st === 'busy' && miss.includes(i); if (mine) copied++;
+    box.hidden = !it.open && (mine || wait); g.innerHTML = it.open || !ph ? '' : mine ? `<span class="mut">From your picture:</span> ${showRaw(s, i)}` : wait ? '<span class="mut">Reading your picture…</span>' : !miss.includes(i) || st === 'fail' ? '' : (it.odd || {})[i] ? `<span class="miss">In your picture Fusion read “${escapeHtml(it.odd[i])}”. Write it here as ${escapeHtml(shapeOf(s))}.</span>` : '<span class="miss">Not found in your picture. Type it here, or add a sharper picture.</span>'; });
+  d.className = 'mut'; d.innerHTML = !ph || it.open ? '' : st === 'busy' ? linkBtn('fixq', 'Type it instead') : st === 'fail' ? '<b class="miss">Your picture cannot be read right now.</b> Type your answer, or just submit: your picture is kept, and a right answer on it still counts.' : copied ? 'Not what you wrote? ' + linkBtn('fixq', 'Correct it') : '';
+  if ($('#fixq')) $('#fixq').onclick = () => { it.open = true; paintGot(it); const e = boxes(0)[0]; if (e) e.focus(); };
 }
 function putStep(s, i, text) { // true: it fitted and is in the boxes
   if (text == null) return false; const E = boxes(i), num = x => Number.isFinite(F.parseNum(x)), rows = String(text).split(/[;\n]+/).map(r => r.replace(/[()\[\]{}]/g, ' ').trim()).filter(Boolean).map(r => r.split(/[,\s]+/).filter(Boolean)); let v = null;
   if (s.type === 'choice') { const w = String(text).trim().toLowerCase(), o = $$(`input[name=s${i}]`).find(e => e.value.toLowerCase() === w); if (!o) return false; o.checked = true; o.dataset.copy = o.value; return true; }
   if (KT(s)) { let v = null; const t = String(text).trim(); if (KT(s).input === 'cells') { for (const re of [/\s*[;\n]+\s*/, /\s*,\s+/, /[,\s]+/]) { const a = t.replace(/^[(\[]|[)\]]$/g, '').split(re).filter(Boolean); if (a.length === E.length) { v = a.map(x => x.replace(/^.*[=:]\s*/, '')); break; } } } else if (t) v = [KT(s).input === 'code' ? t : t.replace(/\s*\n\s*/g, ' ')]; if (!v) return false; E.forEach((e, k) => { e.value = v[k]; e.dataset.copy = v[k]; e.classList.add('fromph'); e.dispatchEvent(new Event('input')); }); return true; }
+  if (s.type === 'order') { const t = String(text).trim(); if (!/^[A-Za-z]([\s,;.>→-]*[A-Za-z]){2,9}$/.test(t) || /[A-Za-z]{2}/.test(t) && !/^[A-G]+$/.test(t)) return false; E[0].value = t; E[0].dataset.copy = t; E[0].classList.add('fromph'); return true; }
   if (!rows.length || !rows.every(r => r.every(num))) return false;
   if (s.type === 'num') v = rows.length === 1 && rows[0].length === 1 ? rows[0] : null;
   else if (s.type === 'basis' || s.type === 'spanbasis') v = [rows.map(r => r.join(', ')).join('; ')];
@@ -3481,7 +3779,7 @@ function putStep(s, i, text) { // true: it fitted and is in the boxes
   if (!v || v.length !== E.length) return false; E.forEach((e, k) => { e.value = v[k]; e.dataset.copy = v[k]; e.classList.add('fromph'); e.dispatchEvent(new Event('input')); }); return true;
 }
 function uncopy(it) { // the photos changed: what was copied from them goes, unless the student corrected it; a read that still runs does not count any more
-  it.turn = (it.turn || 0) + 1;
+  it.turn = (it.turn || 0) + 1; it.open = it.left = it.go = false; it.odd = {};
   it.steps.forEach((s, i) => { const all = s.type === 'choice' ? $$(`input[name=s${i}]`) : boxes(i), E = s.type === 'choice' ? all.filter(e => e.checked) : all;
     if (E.length && E.every(e => e.dataset.copy !== undefined && e.value === e.dataset.copy)) E.forEach(e => { if (e.type === 'radio') e.checked = false; else { e.value = ''; e.dispatchEvent(new Event('input')); } });
     all.forEach(e => { delete e.dataset.copy; e.classList.remove('fromph'); }); });
@@ -3491,18 +3789,21 @@ async function fillFromPhoto(it, SS, qn) {
   const ph = (await FusionHub.idb.get(phKey(SS.sid, qn)).catch(() => null)) || []; if (!ph.length) return reading(it, 'typed');
   const gone = () => cur !== it || it.turn !== turn || S !== SS;
   for (let k = 0; k < 2 && !r && !gone(); k++) { if (k) await new Promise(x => setTimeout(x, 3000)); if (gone()) return; try { r = await readWork({ photos: ph, question: plain(it.html), parts: it.steps.map(s => ({ label: plain(s.label), shape: shapeOf(s) })) }); } catch (e) { r = null; } } // busy or away: once more
-  if (gone()) return; let n = 0; const odd = [], todo = emptySteps(it); for (const i of todo) if (r) { if (putStep(it.steps[i], i, r[i])) n++; else if (r[i] != null) odd.push(`(${'abcdefgh'[i]}) ${r[i]}`); }
+  if (gone()) return; let n = 0; const odd = [], todo = emptySteps(it); it.odd = {}; for (const i of todo) if (r) { if (putStep(it.steps[i], i, r[i])) n++; else if (r[i] != null) { odd.push(`(${'abcdefgh'[i]}) ${r[i]}`); it.odd[i] = r[i]; } }
   if (todo.length && (!n || odd.length)) FusionHub.trouble('photo', { ...askedNow(), msg: !r ? 'the picture could not be read' : odd.length ? 'read, but it does not fit the boxes' : 'no answer found in the picture', typed: odd, photos: ph.length });
-  reading(it, n ? 'filled' : !emptySteps(it).length ? 'typed' : r ? 'none' : 'fail', n);
+  reading(it, n ? 'filled' : !emptySteps(it).length ? 'typed' : r ? 'none' : 'fail');
 }
 /* for the night check: what was typed and cannot be read, next to the question and the right answer; and where the page is when something breaks */
 const askedNow = () => ({ go: S.go, sid: S.sid, q: S.items.includes(cur) ? S.items.length : S.items.length + 1, fam: cur.fam, question: plain(cur.html).slice(0, 900) });
 function notRead(i, raw) { let m = ''; try { m = F.checkStep(cur.steps[i], raw) ? '' : F.unread(cur.steps[i], raw); } catch (e) {} if (m) FusionHub.trouble('unread', { ...askedNow(), part: 'abcdefgh'[i], type: cur.steps[i].type, label: plain(cur.steps[i].label), typed: raw, answer: F.keyOf(cur.steps[i]), msg: m, ...(boxes(i).some(e => e.dataset.copy !== undefined) ? { copied: true } : {}) }); }
 FusionHub.scene(() => (playing && S && cur ? { ...askedNow(), typed: cur.raws || cur.steps.map((s, i) => readRaw(s, i)) } : { page: atHome ? 'start' : 'results' }));
 function mayGo(raws) { // something is empty: wait for the photo once, and never let a photo without answers go by in silence
-  if (!raws.some(emptyRaw)) return true; const rd = cur.rd, ph = !!(S.phq && S.phq.has(S.items.length + 1));
-  if (rd && rd.state === 'busy' && !rd.asked) { rd.asked = true; $('#rdn').innerHTML = '<b>One moment, Fusion is still reading your picture.</b>'; return false; }
-  return confirm(ph ? 'Some boxes are empty. Only what is in the boxes is marked, not the photo. Submit anyway?' : 'Some answers are empty. Submit anyway?');
+  if (!raws.some(emptyRaw)) return true; const it = cur, st = (it.rd || {}).state, ph = !!(S.phq && S.phq.has(S.items.length + 1)), d = $('#rdn');
+  if (!ph || !canRead()) return confirm(ph ? 'Without your personal link Fusion cannot read a picture: only the boxes are marked. Submit anyway?' : 'Some answers are empty. Submit anyway?');
+  if (it.left || st === 'fail') return true; // the student said so, or nobody could read it now: the marker looks at the picture later
+  if (st === 'busy' || !st) { it.go = true; d.className = ''; d.innerHTML = '<b>One moment: your picture is being read. Then your answer goes in by itself.</b>'; return false; }
+  const miss = raws.map((r, i) => (emptyRaw(r, i) ? i : -1)).filter(i => i >= 0); it.odd = it.odd || {}; paintGot(it); miss.forEach(i => { $(`[data-in="${i}"]`).hidden = false; }); d.className = '';
+  d.innerHTML = `<b>${letters(miss)} ${miss.length > 1 ? 'are' : 'is'} still open.</b> Type ${miss.length > 1 ? 'them' : 'it'}, add a sharper picture, or ${linkBtn('without', `submit without ${letters(miss)}`)}`; $('#without').onclick = () => { it.left = true; submit(); }; return false;
 }
 function submit() {
   const raws = cur.steps.map((s, i) => readRaw(s, i));
@@ -3519,25 +3820,33 @@ function submit() {
 async function sendWork(it, n, sid = S.sid, go = S.go) { // her photo of this question, with the question and the exact marks, for a comment on her working
   if (!FusionHub.key()) return; await pend[n]; const ph = (await FusionHub.idb.get(phKey(sid, n)).catch(() => null)) || []; if (!ph.length) return;
   const ctx = `Question: ${plain(it.html)}\n` + it.steps.map((s, i) => `(${'abcdefgh'[i]}) ${plain(s.label)}\n  ${P ? 'the answer given' : 'her answer'}: ${it.raws[i] || '(blank)'}  ->  ${it.results[i] ? 'right' : 'not right'}; the right answer: ${plain(rightHtml(s))}`).join('\n') + `\nWorked solution: ${plain(it.sol)}`;
-  FusionHub.answer({ sid, mock: go, q: n, text: it.raws.join(' | '), photos: ph, sig: FusionHub.sig(ph), ts: FusionHub.now(), context: ctx, exact: { right: it.results.filter(Boolean).length, of: it.results.length } });
+  FusionHub.answer({ sid, mock: go, q: n, text: it.raws.join(' | '), photos: ph, sig: FusionHub.sig(ph), ts: FusionHub.now(), context: ctx, exact: { right: it.results.filter(Boolean).length, of: it.results.length, res: it.results.map(Boolean) } });
 }
 /* a photo that only this device has, of a question that was submitted on another one: the marker gets it from here */
 async function lateWork(items, sid, go) {
   if (!FusionHub.key()) return; const mine = []; for (let k = 1; k <= items.length; k++) if (((await FusionHub.idb.get(phKey(sid, k)).catch(() => null)) || []).length) mine.push(k); if (!mine.length) return;
   const out = await FusionHub.waiting(sid).catch(() => mine), r = await FusionHub.marks(sid); if (r) for (const k of mine) if (!out.includes(k) && !(r.marks[k] || {}).photos) await sendWork(items[k - 1], k, sid, go);
 }
-const lateOf = r => { if (r && canLook(r)) lateWork(r.items.map((_, n) => itemOf(r, n)), sidOf(r), r.kind).catch(console.error); };
+const lateOf = r => { if (r && canLook(r)) lateWork(r.items.map((_, n) => itemOf(r, n)), sidOf(r), r.kind).then(async () => { if ((r.photoQs || []).length) { const m = await FusionHub.marks(sidOf(r)); if (m) rightOnPaper(sidOf(r), m.marks); } }).catch(console.error); };
+/* a right answer on paper counts, also when its box was empty or was read wrong: two markers saw it in the picture (hub.js, `fixed`). The mark, the result and the measured picture follow, once */
+function rightOnPaper(sid, marks) {
+  const F1 = Object.entries(marks || {}).filter(([, m]) => m.state === 'final' && m.ts >= 0 && (m.fixed || []).length); if (!F1.length) return []; const done = [];
+  const lift = (A, b, c) => F.IRT.grid.forEach((t, i) => { const p = F.pStep(t, b, c, F.IRT.sdB); A.lp[i] += Math.log(p) - Math.log(1 - p); }), snap = (p, b, c) => { const A = new F.Ability(p.mean, p.sd); lift(A, b, c); return A.snap(); };
+  save(h => { const r = (h.sessions || []).find(x => sidOf(x) === sid); if (!r) return; for (const [k, m] of F1) { const it = r.items[k - 1]; for (const i of m.fixed) { const s = it && it.steps[i]; if (!s || s.right) continue; Object.assign(s, { right: true, was: s.answer || '', answer: s.answerKey, paper: 1 }); delete s.tip; delete s.why; done.push([+k, i, s.answer]); if (h.profile && h.profile.sd) { const T = (h.profile.topic || {})[it.topic]; Object.assign(h.profile, snap(h.profile, s.b, s.c)); if (T) h.profile.topic[it.topic] = snap(T, s.b, s.c); } } }
+    if (!done.length) return; h.profAt = FusionHub.now(); const mk = (h.mocks || {})[r.kind]; if (mk && mk.date === r.finished) mk.right = r.items.reduce((a, i) => a + i.steps.filter(s => s.right).length, 0); });
+  return done; // [question, part, the right answer]
+}
 const rightHtml = s => { let x = null; try { x = P && s.type === 'choice' ? escapeHtml(s.ans) : F.answerHtml(s); } catch (e) {} return x == null ? escapeHtml(s.answerKey || '') : x; };
 /* a finished mock or round from her saved sessions, to look at it again (comments on her working can come later) */
 function itemOf(r, n) {
   const it = r.items[n], mk = NAMES.indexOf(r.kind) >= 0 ? MOCKS[NAMES.indexOf(r.kind)][n] : null, m = mk && mk.fam === it.fam ? mk : null;
-  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), whys: it.steps.map(s => s.why || ''), ...(it.steps.some(s => s.tip) ? { tips: it.steps.map(s => s.tip || '') } : {}), ...(m && it.html === m.html ? { st: m.st, thr: m.thr, full: m.steps, prev: (r.items[n - 1] || {}).html } : {}),
+  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), paper: it.steps.map(s => !!s.paper), whys: it.steps.map(s => s.why || ''), ...(it.steps.some(s => s.tip) ? { tips: it.steps.map(s => s.tip || '') } : {}), ...(m && it.html === m.html ? { st: m.st, thr: m.thr, full: m.steps, prev: (r.items[n - 1] || {}).html } : {}),
     steps: it.steps.map((s, k) => ({ ...(specOf(r, n, k) || {}), answerKey: s.answerKey, label: (it.labels || [])[k] || (m && m.steps[k] ? m.steps[k].label : '') })) };
 }
 const canLook = r => r.items && r.items.length && itemOf(r, 0).html, sidOf = r => r.sid || `${r.anon || anonId()}-${r.kind}-${String(r.finished).slice(0, 19)}`.replace(/[^A-Za-z0-9_-]/g, '-');
 function look(r) {
   clearInterval(tick); atHome = playing = false; pend = {}; PHOTOS = []; const items = r.items.map((_, n) => itemOf(r, n)), right = items.reduce((s, i) => s + i.results.filter(Boolean).length, 0), all = items.reduce((s, i) => s + i.results.length, 0);
-  $('#app').innerHTML = `<div class="card"><h2>${r.kind === 'live' ? 'Fusion live' : 'Mock ' + r.kind}, ${r.finished.slice(0, 10)}</h2><div>${right}/${all} steps right.${r.grade ? ` Estimated grade then: about ${g1(r.grade)}.` : ''}</div><div class="row noprint"><button class="ghost" id="again">Back to start</button><button class="ghost" onclick="print()">Print</button></div></div>` + items.map((it, k) => review(it, k + 1)).join('');
+  $('#app').innerHTML = `<div class="card"><h2>${r.kind === 'live' ? 'Fusion live' : 'Mock ' + r.kind}, ${r.finished.slice(0, 10)}</h2><div><span id="rs">${right}</span>/${all} steps right.${r.grade ? ` Estimated grade then: about ${g1(r.grade)}.` : ''}</div><div class="row noprint"><button class="ghost" id="again">Back to start</button><button class="ghost" onclick="print()">Print</button></div></div>` + items.map((it, k) => review(it, k + 1)).join('');
   $('#again').onclick = home; workUnder(items, sidOf(r), r.kind, new Set(r.photoQs || [])); window.scrollTo(0, 0);
 }
 /* under every answer of a finished mock or round: her photos, Fusion's comment on her working, and a button to add a photo */
@@ -3547,6 +3856,9 @@ function workUnder(items, sid, go, withPh) {
   const paint = async k => { const a = await own(k), d = $(`[data-ph="${k}"]`); if (d && here() && a.length) d.innerHTML = a.map(img).join(''); return a; };
   const notes = async () => {
     if (!here() || on) return; on = true; tries++; const r = await FusionHub.marks(sid); let open = !r;
+    if (r && here()) for (const [k, i, a] of rightOnPaper(sid, r.marks)) { // on the page at once
+      const it = items[k - 1], card = $(`[data-wn="${k}"]`), st = card && card.closest('.card').querySelectorAll('.step')[i], b = st && st.querySelector('.bad'); if (!it) continue; it.results[i] = true; it.raws[i] = a; (it.paper = it.paper || [])[i] = true;
+      if (b) { b.className = 'ok'; b.textContent = '✓ right on your paper, so it counts'; st.querySelectorAll('.tip,.why,:scope>div>.mut').forEach(x => x.remove()); card.closest('.card').querySelector('[data-nr]').textContent = it.results.filter(Boolean).length; } const all = $('#rs'); if (all) all.textContent = items.reduce((s, x) => s + x.results.filter(Boolean).length, 0); }
     if (r && here()) for (let k = 1; k <= n; k++) { const m = r.marks[k], d = $(`[data-wn="${k}"]`), pd = $(`[data-ph="${k}"]`), ready = m && m.state === 'final' && m.ts >= (sentAt[k] || 0); if (!d) continue;
       if (ready && m.note) d.innerHTML = `<b>Fusion read your working:</b> ${escapeHtml(m.note)}`; else if (!ready && (withPh.has(k) || (m && m.photos))) { open = true; d.innerHTML = '<span class="mut">Fusion is reading your working. The comment appears here.</span>'; }
       if (m && m.photos && pd && !pd.innerHTML) { let x = ''; for (let i = 1; i <= m.photos; i++) { const u = await FusionHub.photo(sid, k, i); if (u) x += img(u); } if (!pd.innerHTML) pd.innerHTML = x; } }
@@ -3560,12 +3872,12 @@ function workUnder(items, sid, go, withPh) {
 /* what a wrong answer does show (one other number, or a good step after a wrong one); worked out once, kept with the result */
 function tipsOf(it) { if (!it.tips) { if (!it.prev && S && S.items.includes(it)) it.prev = (S.items[S.items.indexOf(it) - 1] || {}).html; try { it.tips = F.tips(it.full ? { ...it, steps: it.full } : it); } catch (e) { it.tips = []; } } return it.tips; }
 function review(it, k) {
-  return `<div class="card"><div class="eyebrow">Question ${k} · ${F.TOPICS[it.topic]} · ${it.results.filter(Boolean).length}/${it.results.length} right</div>
-    <div class="qtext">${it.html}</div>
+  return `<div class="card"><div class="eyebrow">Question ${k} · ${F.TOPICS[it.topic]} · <span data-nr>${it.results.filter(Boolean).length}</span>/${it.results.length} right</div>
+    <div class="qtext">${opened(it.html)}</div>
     ${it.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div>
-      <div>${it.results[i] ? '<span class="ok">✓ right</span>' : '<span class="bad">✗ not right</span>'} &nbsp;${it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">you: ${escapeHtml(it.raws[i] || '(blank)')}</span>`}
+      <div>${it.results[i] ? '<span class="ok">✓ right</span>' : '<span class="bad">✗ not right</span>'} &nbsp;${it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">${(it.paper || [])[i] ? 'on your paper' : 'you'}: ${escapeHtml(it.raws[i] || '(blank)')}</span>`}
       ${it.results[i] ? '' : `${tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : ''}${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
-    <div class="sol"><b>Worked solution.</b> ${it.sol}</div><div class="wnote" data-wn="${k}"></div><div class="thq" data-ph="${k}"></div><div class="noprint" data-ap="${k}"></div></div>`;
+    <div class="sol"><b>Worked solution</b>${neat(it.sol)}</div><div class="wnote" data-wn="${k}"></div><div class="thq" data-ph="${k}"></div><div class="noprint" data-ap="${k}"></div></div>`;
 }
 function feedback(it) {
   const last = S.items.length >= S.n;
@@ -3587,12 +3899,12 @@ function finish() {
     started: startedAt, finished: new Date().toISOString(), profile: S.profile(), grade: sum.mid, lo: sum.lo, hi: sum.hi, pass: sum.pass,
     items: S.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, feel: it.feel || null, thetaAtSelect: +it.thetaAtSelect.toFixed(3),
       html: it.html, labels: it.steps.map(s => s.label), sol: it.sol,
-      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans } })) })) };
+      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans, end: s.end, gen: s.gen, after: s.after } })) })) };
   record.sid = S.sid; const ip0 = (front(h0, S.sid) || { answers: [] }).answers, withPh = new Set([...ip0.map((a, i) => (a.ph ? i + 1 : 0)).filter(Boolean), ...(S.phq || [])]); record.photoQs = [...withPh];
   save(h => { if (front(h, S.sid)) delete h.inprog; front(h); h.sessions = FusionMerge.put(h.sessions || [], record); if (S.go !== 'live') { h.mocks = h.mocks || {}; h.mocks[S.go] = { date: record.finished, right, steps }; } });
   const rows = Object.entries(sum.topics).filter(([, T]) => T.n).sort((a, b) => a[1].mastery - b[1].mastery);
   const weak = rows.filter(([, T]) => T.mastery < 0.6).slice(0, 3);
-  const famsSeen = [...new Set(S.items.map(it => it.fam))].map(id => F.BANK.find(f => f.id === id));
+  const famsSeen = [...new Set(S.items.map(it => it.fam))].map(id => F.BANK.find(f => f.id === id)).filter(Boolean);
   const learned = famsSeen.map(f => { const ks = Object.keys(S.shadow).filter(k => k.startsWith(f.id + ':')), m = a => ks.reduce((s, k) => s + S.shadow[k][a], 0) / ks.length;
     const d = m('mu') - m('mu0'); return `<tr><td>${f.name}</td><td>${ks.reduce((s, k) => s + S.shadow[k].n, 0)}</td><td>${d > 0.3 ? 'harder than rated' : d < -0.3 ? 'easier than rated' : 'about as rated'} (${(d >= 0 ? '+' : '') + d.toFixed(2)})</td></tr>`; }).join('');
   const photoCard = FusionHub.key() || P ? '' : S.go === 'live' ? '' : `<div class="card noprint"><h2>Send mock ${S.go} to ${TUTOR}</h2>
@@ -3603,7 +3915,7 @@ function finish() {
   $('#app').innerHTML = band('Estimated grade') + photoCard + `<div class="card">
     <div class="eyebrow">${S.go === 'live' ? 'Fusion live' : 'Mock ' + S.go} · expected grade</div>
     <div class="big">${g1(sum.mid)}</div>
-    <div class="mut">Likely ${g1(sum.lo)} to ${g1(sum.hi)} · chance to pass ${pct(sum.pass)} · ${right}/${steps} steps right${FusionHub.key() ? ' · saved, you do not have to send anything' : ''}</div>
+    <div class="mut">Likely ${g1(sum.lo)} to ${g1(sum.hi)} · chance to pass ${pct(sum.pass)} · <span id="rs">${right}</span>/${steps} steps right${FusionHub.key() ? ' · saved, you do not have to send anything' : ''}</div>
     <table class="tp" style="margin-top:18px"><tr><th>Topic</th><th>This session</th><th colspan="2">Chance to get a step right</th></tr>
     ${rows.map(([t, T]) => `<tr><td>${F.TOPICS[t]}</td><td>${T.ok}/${T.n}</td><td style="width:30%"><div class="meter"><i style="width:${pct(T.mastery)}"></i></div></td><td class="lvl">${pct(T.mastery)} · ${level(T.mastery)}</td></tr>`).join('')}</table>
     <p><b>Study next:</b> ${weak.length ? weak.map(([t]) => `${F.TOPICS[t]} (${TOPIC_LESSON[t]})`).join('; ') : 'nothing urgent: keep going with Fusion live'}.</p>
@@ -3634,7 +3946,7 @@ function printMock(k, withKey) {
       <div class="qtext">${it.html}</div></div>${it.steps.map((s, j) => `<div class="step"><div class="q">(${'abcdefgh'[j]}) ${s.label}</div>${s.options ? `<div class="popt">${s.options.map(o => `<span>&#9675; ${P ? escapeHtml(o) : o}</span>`).join('')}</div>` : '<div class="space"></div>'}</div>`).join('')}</div>`).join('') +
     (withKey ? `<h1 class="pb">Answers and worked solutions · mock ${NAMES[i]}</h1>` +
       items.map((it, q) => `<div class="card"><b>Question ${q + 1}</b>
-        ${it.steps.map((s, j) => `<div>(${'abcdefgh'[j]}) ${F.answerHtml(s)}</div>`).join('')}<div class="sol">${it.sol}</div></div>`).join('') : ''); }).join('');
+        ${it.steps.map((s, j) => `<div>(${'abcdefgh'[j]}) ${F.answerHtml(s)}</div>`).join('')}<div class="sol">${neat(it.sol)}</div></div>`).join('') : ''); }).join('');
 }
 
 const qs = new URLSearchParams(location.search);
