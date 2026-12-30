@@ -134,7 +134,7 @@ dialog{border-radius:22px;background:var(--card)}
 .feel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.feel .lbl{margin-right:6px}
 input[type=radio],input[type=checkbox]{accent-color:var(--ink)}
 .back{display:inline-block;color:var(--mut);text-decoration:none;font-size:15px;margin:-18px 0 14px;padding:4px 0}.back:hover{color:var(--ink)}
-input.t.w{width:min(100%,620px)}.nc{display:inline-flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.nc label{display:inline-flex;align-items:center;gap:7px}.nc input.cell{width:92px}.nc input.cell.w{width:150px}
+input.t.w{width:min(100%,620px)}.nc{display:inline-flex;flex-wrap:wrap;gap:8px 18px;align-items:center}.nc label{display:inline-flex;align-items:center;gap:7px}.nc input.cell{width:92px}.nc.grid{display:inline-grid;gap:6px;border-left:1.6px solid var(--ink);border-right:1.6px solid var(--ink);border-radius:8px;padding:4px 8px}.nc.grid input.cell{width:76px;text-align:center}.nc input.cell.w{width:150px}
 .choice{display:flex;flex-wrap:wrap;gap:6px 22px}.choice.col{flex-direction:column;gap:8px}.choice.col label{display:flex;gap:9px;align-items:baseline}.choice.col input{flex:none}.choice label{margin:0;padding:3px 0}
 textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size:15px;line-height:1.5;padding:12px 14px;tab-size:2}.runrow button{border-color:rgba(36,34,31,.17)!important;color:var(--ink)!important}.con .rout{margin:8px 0}
 .rcode.mine{margin:6px 0}.why{margin:4px 0 6px}.tip{margin:6px 0;padding:8px 12px;background:#eef1e6;border-radius:10px}
@@ -2880,7 +2880,8 @@ const made = (f, r, through) => { const st = r.at(); return Object.assign(f.gen(
       every other value its generator knows (and the values between them), and kept when only that number in the text differs. Said
       only when the wrong parts have enough digits that it cannot be chance. When two numbers explain it, the one that stands in the
       question before (it.prev) wins; without that both are named, and with three or more none;
-   2. a later part follows from the student's own wrong earlier part (steps with `from`, in the pack). */
+   2. a later part follows from the student's own wrong earlier part (steps with `from`, in the pack).
+   A right answer only gets a sentence when its type has a `note` (Mathematics for IBA: right, but rounded where the exam wants it exact). */
 const NUMS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g, empty = raw => /^[\s;?.\-−]*$/.test(String(raw ?? ''));
 function others(it) { // the same question with one number changed: [{ from, to, unit, steps }]
   const f = BANK.find(x => x.id === it.fam), T = []; if (!f || it.st == null) return [];
@@ -2900,7 +2901,7 @@ function others(it) { // the same question with one number changed: [{ from, to,
 const digits = (s, raw) => { const w = String(raw).split(';'), one = x => (x.match(/\d[\d.,]*/g) || []).map(y => { const z = y.replace(/[.,]/g, '').replace(/^0+/, ''), c = z.replace(/0+$/, ''); return c.length + (z.length > c.length ? 1 : 0); }).reduce((a, b) => a + b, 0);
   return w.map((x, i) => { const y = keyOf(s).split(';')[i]; return w.length > 1 && y !== undefined && Math.abs(parseNum(x) - parseNum(y)) < 1e-6 ? 0 : one(x); }).reduce((a, b) => a + b, 0); };
 function tips(it) {
-  const S = it.steps, out = S.map(() => ''), L = i => `(${'abcdefgh'[i]})`, told = i => { try { const K = KIND(S[i]); return K && K.told ? K.told(S[i], it.raws[i]) : null; } catch (e) { return null; } };
+  const S = it.steps, out = S.map((s, i) => { try { const K = KIND(s); return it.results[i] && K && K.note ? K.note(s, it.raws[i]) : ''; } catch (e) { return ''; } }), L = i => `(${'abcdefgh'[i]})`, told = i => { try { const K = KIND(S[i]); return K && K.told ? K.told(S[i], it.raws[i]) : null; } catch (e) { return null; } };
   const bad = S.map((s, i) => !it.results[i] && !empty(it.raws[i])); if (!bad.some(Boolean)) return out;
   try { // 2. going on correctly
     S.forEach((s, j) => { if (!bad[j] || !s.from || !KIND(s) || !KIND(s).fits || !bad.slice(0, j).some(Boolean)) return; const used = new Set(), v = S.slice(0, j).map((_, i) => told(i));
@@ -3132,7 +3133,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (wrong.length < 3) return null; opts = mix([right, ...wrong], r);
     }
     const same = s.type === 'choice' ? norm : String; if (opts.length < 2 || new Set(opts.map(o => same(o.raw))).size !== opts.length) return null; const key = opts.find(o => (s.type === 'choice' ? o.raw === s.ans : F.checkStep(s, o.raw))); if (!key || opts.filter(o => (s.type === 'choice' ? norm(o.raw) === norm(s.ans) : F.checkStep(s, o.raw))).length !== 1) return null;
-    const give = needs(s, i, it.steps, it.fam).map(j => ({ label: plain(typeof it.steps[j].ask === 'function' ? it.steps[j].ask() : it.steps[j].label).replace(/\s*=\s*$/, ''), html: face(it.steps[j]) }));
+    const give = needs(s, i, it.steps, it.fam).map(j => ({ label: String(typeof it.steps[j].ask === 'function' ? it.steps[j].ask() : it.steps[j].label).trim().replace(/\s*=\s*((?:<\/[^>]+>\s*)*)$/, '$1'), html: face(it.steps[j]) }));
     return { ...it, html: typeof it.quick === 'function' ? it.quick(i) : it.html, given: give, steps: [{ label: typeof s.ask === 'function' ? s.ask() : s.label, type: 'choice', exact: s.type !== 'choice', at: i, options: opts.map(o => o.raw), faces: opts.map(o => o.html), whys: opts.map(o => (o === key ? '' : o.why)), ans: key.raw }] };
   }
   const norm = s => String(s).trim().toLowerCase(), mix = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, pick = (a, n, r) => mix(a, r).slice(0, n);
@@ -3197,7 +3198,7 @@ body:has(.qk) #fusion-evidence{display:none}.qk .qtext{font-size:18px;line-heigh
   const bar = (topics, full, fresh = []) => { const on = topics.filter(t => full.includes(t.id)), a = on.length, n = topics.length, order = [...on.filter(t => !fresh.includes(t.id)), ...on.filter(t => fresh.includes(t.id)), ...topics.filter(t => !full.includes(t.id))], say = a === n ? T.all(n) : a ? T.some(a, n) : T.none(n);
     return `<div class="qkbar" role="img" aria-label="${esc(say)}">${order.map(t => `<i class="${full.includes(t.id) ? 'on' : ''}${fresh.includes(t.id) && full.includes(t.id) ? ' new' : ''}" title="${esc(t.name)}"></i>`).join('')}</div><div class="mut small">${say}</div>`; };
   const card = (topics, full) => `<div class="card" id="qkcard"><h2>${T.title}</h2><div>${T.text}</div>${bar(topics, full)}<div class="row"><button id="quick">${T.start}</button></div></div>`;
-  const known = list => (list && list.length ? `<div class="qkknown"><span class="mut">${T.known}</span>${list.map(g => `<div>${g.label}${/[?.:]$/.test(g.label) ? '' : ':'} ${g.html}</div>`).join('')}</div>` : '');
+  const known = list => (list && list.length ? `<div class="qkknown"><span class="mut">${T.known}</span>${list.map(g => `<div>${g.label}${/[?.:]$/.test(g.label.replace(/<[^>]*>/g, '').trim()) ? '' : ':'} ${g.html}</div>`).join('')}</div>` : '');
   /* one finished question, to read again */
   const seen = (q, i) => `<div class="q3"><div class="eyebrow">${T.of(i + 1, q.of)} · ${esc(q.name)}</div>${q.study ? `<div class="study">${q.study}</div>` : ''}<div class="qtext">${q.html}</div>${q.ask ? `<div class="qkask">${q.ask}</div>` : ''}<div class="qk qkopts">${q.opts.map((o, j) => opt(q, o, j, true)).join('')}</div><div class="sol"><b>${T.sol}</b>${q.sol()}</div></div>`;
   const opt = (q, o, j, done) => `<button type="button" class="qo${done ? (j === q.key ? ' y' : j === q.pick ? ' n' : ' dim') : ''}" data-qo="${j}" ${done ? 'disabled' : ''}><span class="k">${LET[j]}</span><span>${o.html}${done && j === q.pick && j !== q.key && o.why ? `<span class="qwhy">${o.why}</span>` : ''}</span></button>`;
@@ -4219,7 +4220,7 @@ const NOFIX = 'autocomplete="off" autocapitalize="off" autocorrect="off" spellch
 function packInput(s, i, K) {
   const at = `data-s="${i}" data-r="0"`, ph = escapeHtml(opt(K.place, s) || '');
   if (K.input === 'code') return `<textarea class="code" ${at} data-c="0" rows="2" ${NOFIX} aria-label="Your R code" placeholder="${ph}"></textarea><div class="row sub runrow"><button class="ghost" data-run="${i}" type="button">Run</button><span class="mut small">or ${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} + Enter</span></div><div class="con" id="con${i}" role="status"></div>`;
-  if (K.input === 'cells') { const N = opt(K.names, s) || []; return `<span class="nc">${Array.from({ length: K.n(s) }, (_, j) => `<label>${N[j] ? `<span>${N[j]}</span>` : ''}<input class="cell${K.wide ? ' w' : ''}" ${at} data-c="${j}" ${NOFIX}></label>`).join('')}</span>${s.any ? '<div class="hint mut">any order</div>' : ''}`; }
+  if (K.input === 'cells') { const N = opt(K.names, s) || []; return `<span class="nc${s.cols ? ' grid' : ''}"${s.cols ? ` style="grid-template-columns:repeat(${s.cols},auto)"` : ''}>${Array.from({ length: K.n(s) }, (_, j) => `<label>${N[j] ? `<span>${N[j]}</span>` : ''}<input class="cell${K.wide ? ' w' : ''}" ${at} data-c="${j}" ${NOFIX}></label>`).join('')}</span>${s.any ? '<div class="hint mut">any order</div>' : ''}`; }
   return `<input class="t${K.wide ? ' w' : ''}" ${at} data-c="0" ${NOFIX} placeholder="${ph}">${K.live ? `<div class="readas mut small" data-live="${i}"></div>` : ''}`;
 }
 /* Run: what the R console would show */
@@ -4415,7 +4416,7 @@ function review(it, k) {
     <div class="qtext">${opened(it.html)}</div>
     ${it.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div>
       <div>${it.results[i] ? '<span class="ok">✓ right</span>' : '<span class="bad">✗ not right</span>'} &nbsp;${it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">${(it.paper || [])[i] ? 'on your paper' : 'you'}: ${s.type === 'pairs' && it.raws[i] ? escapeHtml(it.raws[i]).split(/;\s*/).map(x => '(' + x.replace(' | ', ') with eigenvalue ')).join(', and ') : escapeHtml(it.raws[i] || '(blank)')}</span>`}
-      ${it.results[i] ? '' : `${tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : ''}${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
+      ${it.results[i] ? (tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : '') : `${tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : ''}${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
     <div class="sol"><b>Worked solution</b>${neat(it.sol)}</div><div class="wnote" data-wn="${k}"></div><div class="thq" data-ph="${k}"></div><div class="noprint" data-ap="${k}"></div></div>`;
 }
 function feedback(it) {
