@@ -2178,6 +2178,80 @@ textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size
 </script>
 <script>window.FUSION_APP = window.FUSION_PACK ? FUSION_PACK.app : 'fusion-linalg';</script>
 <script>
+/* Why was a question left open? "I do not know this" and "not now" (no time, no energy) look the same on the page and mean
+   something else: the first says a lot about the topic, the second nothing. There is no rule like "within 20 seconds". For every
+   question that was left open this works out how likely each reason is, from all of these together:
+   1. the round around it: in each question the student is either at work or somewhere else with their head, and that state lasts.
+      Ten answered, two open on one topic, ten answered: at work before and after, so those two were not known. A row of open
+      questions over many topics, at the end or just before stopping: not now;
+   2. the topic: how well it goes, from all earlier mocks and rounds and from the rest of this round;
+   3. the type: solved before? Then "does not know" is a poor explanation;
+   4. the student: somebody who always tried something and now leaves eight open is not at work; for somebody who always leaves
+      open what they do not know it is normal;
+   5. the time, as one soft hint among the others: how long it was open against how long it takes to read (less when the same type
+      came by a moment ago). Not in a mock: there people solve on paper first.
+   The answer is a chance, and it stays one: the topic moves by as much as the chance says (Session in fusion.js, engine.js).
+   A round is read again as a whole after every answer, so what comes later can still explain what was left open earlier. */
+(function (root) {
+  'use strict';
+  const O = {
+    start: 0.08,                        // not at work at the first question
+    moves: [[0.02, 0.05], [0.04, 0.15], [0.1, 0.3]], // stops being at work, per question, and comes back: somebody who stays away, in between, somebody who is away often and shortly
+    knows: 0.05,                        // at work, knows it, and leaves it open
+    idle: [0.85, 0.65],                 // not at work: left open when it is not known, and when it is (an easy one is still done now and then)
+    s: [2, 2], old: 8,                  // at work and does not know it: left open (first) or tried anyway (second), as if seen so often; earlier rounds weigh as at most so many
+    leave: [0.12, 0.5],                 // stops the round early: at work, not at work
+    same: 0.05,                         // the times of one round hint at the same thing (somebody who reads fast is fast every time), so many of them together count as few
+    away: 45,                           // minutes after which the state of the last round is forgotten
+    fam: 0.7 };                         // how much a type may differ from its topic
+  const bell = (x, m, s) => Math.exp(-0.5 * ((Math.log(Math.max(1, x)) - Math.log(m)) / s) ** 2) / s;
+  /* how likely it is to have a question open for so long: [at work and does not know it, not at work] */
+  function time(secs, chars, met) {
+    if (secs == null || !(secs >= 0) || !chars) return [1, 1];
+    const read = (4 + 0.6 * Math.min(chars, 600) / 15) * (met ? 0.5 : 1); secs = Math.min(secs, 5 * read); // longer than that says no more than that. At work: seen at a glance that this is not known, read first, or tried for a while and then given up
+    return [0.35 * bell(secs, 6, 0.7) + 0.3 * bell(secs, read, 0.8) + 0.35 * bell(secs, 5 * read, 0.9), 0.9 * bell(secs, 5, 0.8) + 0.1 * bell(secs, 60, 1.2)];
+  }
+  /* the same for a whole round. list: [secs, chars, met] per question, null where the time says nothing. Never a rule: a row of quick ones may not decide by itself */
+  function times(list) { const t = list.map(x => (x ? time(...x) : [1, 1])), n = t.filter(x => x[0] !== 1 || x[1] !== 1).length, k = 1 / (1 + O.same * Math.max(0, n - 1)); return t.map(x => [x[0] ** k, x[1] ** k]); }
+  /* rows: one per question, in order, [chance of what happened when at work, when not]. -> w: per question the chance of "at work"
+     (from the whole round), next: the chance of not being at work at the next question */
+  function chain(rows, o = {}) {
+    const n = rows.length, a = [], b = Array(n); let s = o.start ?? O.start, p = [1 - s, s];
+    const [off, on] = o.move || O.moves[1], step = q => [q[0] * (1 - off) + q[1] * on, q[0] * off + q[1] * (1 - on)]; let lik = 0; const one = q => { const t = q[0] + q[1] || 1e-300; return [q[0] / t, q[1] / t]; };
+    for (const r of rows) { const x = [p[0] * r[0], p[1] * r[1]]; lik += Math.log(x[0] + x[1] || 1e-300); a.push(one(x)); p = step(a[a.length - 1]); }
+    if (o.stopped && n) lik += Math.log(a[n - 1][0] * O.leave[0] + a[n - 1][1] * O.leave[1]);
+    let q = o.stopped ? O.leave.slice() : [1, 1];
+    for (let i = n - 1; i >= 0; i--) { b[i] = q; const y = [q[0] * rows[i][0], q[1] * rows[i][1]]; q = one([(1 - off) * y[0] + off * y[1], on * y[0] + (1 - on) * y[1]]); }
+    const w = a.map((x, i) => one([x[0] * b[i][0], x[1] * b[i][1]])[0]);
+    return { w, next: n ? (o.stopped ? 1 - w[n - 1] : p[1]) : s, lik };
+  }
+  /* nobody knows beforehand what is normal for this student, so several habits are tried and the round itself says which fit: how
+     often something not known is left open (first guess from earlier rounds), and how long "away" lasts. rowsOf(s): the rows for habit s */
+  const HABITS = [0.1, 0.3, 0.5, 0.7, 0.9];
+  function read(rowsOf, past, o = {}) {
+    const [a, b] = habit(past), all = []; for (const s of HABITS) { const rows = rowsOf(s); for (const move of O.moves) all.push([(a - 1) * Math.log(s) + (b - 1) * Math.log(1 - s), s, chain(rows, { ...o, move })]); }
+    const m = Math.max(...all.map(x => x[0] + x[2].lik)), g = all.map(x => Math.exp(x[0] + x[2].lik - m)), t = g.reduce((x, y) => x + y, 0), avg = f => all.reduce((x, y, i) => x + g[i] * f(y), 0) / t;
+    return { w: all[0][2].w.map((_, i) => avg(x => x[2].w[i])), next: avg(x => x[2].next), leaves: avg(x => x[1]) };
+  }
+  /* what earlier rounds say about this student: s: [left open because not known, tried anyway and wrong], fam: {type: [right, tried]},
+     end: how the last round ended. Small, so an unfinished round can keep it */
+  const empty = () => ({ s: [0, 0], fam: {}, end: null });
+  function learn(past, rows, next, at) { // rows: [{ fam, dk: chance of "does not know" (all open) or null, right, tried }]
+    const P = { s: past.s.slice(), fam: { ...past.fam }, end: { p: next, at: at || null } };
+    for (const r of rows) { if (r.dk != null) P.s[0] += r.dk; else if (r.right < r.tried) P.s[1]++; if (r.tried) { const f = P.fam[r.fam] || [0, 0]; P.fam[r.fam] = [f[0] + r.right, f[1] + r.tried]; } }
+    return P;
+  }
+  const habit = past => { const n = past.s[0] + past.s[1], k = n > O.old ? O.old / n : 1; return [O.s[0] + k * past.s[0], O.s[1] + k * past.s[1]]; }; // at work, does not know it: left open, tried anyway
+  function startAt(past, at) { const e = past.end, gap = e && e.at && at ? (Date.parse(at) - Date.parse(e.at)) / 6e4 : NaN; return gap >= 0 ? O.start + Math.max(0, e.p - O.start) * Math.exp(-gap / O.away) : O.start; }
+  /* how much easier or harder this type is for the student than its topic: h = [right, tried], p(e): the chance of right when it is e easier */
+  function shift(h, p) { if (!h || !h[1]) return 0; let a = 0, b = 0; for (let e = -2; e <= 2.001; e += 0.25) { const q = p(e), v = Math.exp(-0.5 * (e / O.fam) ** 2) * q ** h[0] * (1 - q) ** (h[1] - h[0]); a += v; b += v * e; } return a ? b / a : 0; }
+  const mood = next => Math.max(0, Math.min(1, (next - 0.25) / 0.5)); // 0: as always; 1: something easier now
+  const api = { O, time, times, chain, read, empty, learn, startAt, shift, mood };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FusionSkips = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* Fusion v0.3: an adaptive exam engine with a question bank that writes and grades its own questions.
    Course pack: first-year linear algebra (no calculator). No dependencies: runs in any browser, and in Node for tests.
 
@@ -2195,6 +2269,7 @@ textarea.code{display:block;width:100%;min-height:64px;resize:vertical;font-size
 /* another course on the same engine: packs/maths.js and packs/prog.js give their own topics, question types, answer types and
    mocks (window.FUSION_PACK, loaded before this file). Without a pack this is linear algebra, exactly as before */
 const PACK = root.FUSION_PACK || null, KIND = s => (PACK && PACK.TYPES ? PACK.TYPES[s.type] : null);
+const SK = typeof module !== 'undefined' && module.exports ? require('./skips.js') : root.FusionSkips; // why a question was left open
 
 /* ---------- 1. Seeded random numbers ---------- */
 function rngFrom(seed) {
@@ -2329,14 +2404,17 @@ const ratio = (a, b, v, first) => (a < 0 ? (first ? '−' : ' − ') : first ? '
 const rowOp = m => `R₂ ${m > 0 ? '−' : '+'} ${abs1(m)}R₁`, shift = l => (l === 0 ? 'A − 0·I' : `A ${l > 0 ? '−' : '+'} ${abs1(l)}I`); // R₂ + 3R₁, A + 2I
 const factor = l => (l === 0 ? 'λ' : `(λ${minus(l)})`), quad = (t, d) => `λ²${t === 0 ? '' : (t > 0 ? ' − ' : ' + ') + abs1(t) + 'λ'}${minus(-d)}`; // λ² − tλ + d
 const drawn = t => t.replace(/\[([^\[\]|;]+(?:;[^\[\]|;]+)+)\]/g, (_, m) => mat(m.split(';').map(row => row.trim().split(/\s+/)))); // [1 0; 0 0] as a matrix
+/* brackets around one number belong to it: -(5/2) is -5/2 and (-3)/2 is -3/2. Next to another number, as in 2(3/2) or 0-(5/2), they stay: that is a sum or a product, not a number */
+const bare = s => String(s == null ? '' : s).replace(/[−–]/g, '-').replace(/([-+]?)\(\s*([-+]?)\s*((?:\d+\.?\d*|\.\d+)(?:\s*\/\s*(?:\d+\.?\d*|\.\d+))?)\s*\)/g, (m, a, b, x, at, all) => (/[\d.)]/.test(all[at - 1] || '') || /[\d.(+-]/.test(all[at + m.length] || '') ? m : ((a === '-') !== (b === '-') ? '-' : '') + x));
 function parseNum(s) {
-  s = String(s == null ? '' : s).trim().replace(/[−–]/g, '-'); const mix = s.match(/^([-+]?)(\d+)\s+(\d+)\/(\d+)$/); if (mix) return (mix[1] === '-' ? -1 : 1) * (+mix[2] + mix[3] / mix[4]); // 3 1/2 is three and a half
+  s = String(s == null ? '' : s).trim(); if (/[\d.)]\s+[-−–+]?\s*\(|\)\s+[-−–+\d.(]/.test(s)) return NaN; /* 3 (1/2) is a product or a slip, not 3 1/2 */
+  s = bare(s).trim(); const mix = s.match(/^([-+]?)(\d+)\s+(\d+)\/(\d+)$/); if (mix) return (mix[1] === '-' ? -1 : 1) * (+mix[2] + mix[3] / mix[4]); // 3 1/2 is three and a half
   s = s.replace(/\s+/g, '').replace(',', '.');
   if (/^[-+]?(\d+\.?\d*|\.\d+)\/[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) { const [a, b] = s.split('/'); return +a / +b; }
   if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return +s;
   return NaN;
 }
-const splitEntries = s => String(s == null ? '' : s).replace(/[()\[\]{}]/g, ' ').replace(/[−–]/g, '-').split(/[,\s]+/).filter(Boolean);
+const splitEntries = s => bare(s).replace(/[()\[\]{}]/g, ' ').split(/[,\s]+/).filter(Boolean);
 const parseVec = s => splitEntries(String(s == null ? '' : s).replace(/;/g, ' ')).map(parseNum);
 const parseMat = s => String(s == null ? '' : s).split(/[;\n]+/).map(r => r.trim()).filter(Boolean).map(r => splitEntries(r).map(parseNum));
 const near = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 1e-6;
@@ -2527,7 +2605,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let T: ℝ${SUP[n]} → ℝ${SUP[m]} be the linear transformation T(x) = Ax with A = ${mat(A)}.`,
         steps: [{ label: 'Is T one-to-one (injective)?', type: 'choice', options: YN, ans: k === n ? 'yes' : 'no' },
           { label: `Is T onto ℝ${SUP[m]} (surjective)?`, type: 'choice', options: YN, ans: k === m ? 'yes' : 'no' }],
-        sol: `An echelon form of A has ${k} pivot${k > 1 ? 's' : ''}.<br>One-to-one ⇔ a pivot in every column (${n} columns): ${bold(k === n ? 'yes' : 'no')}.<br>Onto ℝ${SUP[m]} ⇔ a pivot in every row (${m} rows): ${bold(k === m ? 'yes' : 'no')}.` };
+        sol: `An echelon form of A has ${k} pivot${k > 1 ? 's' : ''}.<br>One-to-one ⇔ a pivot in every column (${n} columns): ${bold(k === n ? 'yes' : 'no')}.<br>Onto ℝ${SUP[m]} ⇔ a pivot in every row (${m} rows): ${bold(k === m ? 'yes' : 'no')}.${m === n ? `<br>A is square (${m}×${n}), so the two answers are always the same. Quick check: det A = ${show(Math.round(LA.det(A)))}${k === n ? ' ≠ 0, so both are yes' : ', so both are no'}.` : ''}` };
     } },
   { id: 'stdmat', topic: 'MAP', lesson: 3, b: -1.0, name: 'Standard matrix',
     gen(r) {
@@ -2866,6 +2944,55 @@ class Ability {
   }
 }
 
+/* ---------- 5b. Questions that were left open (skips.js says why it is not one rule) ----------
+   items: [{ fam, topic, secs, chars, paper, steps: [{ mu, c, sd, right, open }] }], prior: { ab, tab: { topic: Ability } }.
+   -> { ab, tab, w, dk, next }: the estimates after the whole round; per question the chance that the student was at work (w) and, when
+   everything was left open, that it was not known (dk, otherwise null); next: the chance that the next one finds them not at work.
+   A part that was tried counts as always. An open one counts for the topic by the chance that it was not known. */
+function readRound(items, prior, o = {}) {
+  const past = o.past || SK.empty(), s0 = SK.O.knows, [d1, d0] = SK.O.idle, G = IRT.grid, know = (t, s) => (pStep(t, s.mu, s.c, s.sd) - s.c) / (1 - s.c), met = {};
+  const I = items.map(it => { const open = it.steps.filter(s => s.open), tried = it.steps.filter(s => !s.open), all = !tried.length && !it.paper; if (it.paper) { tried.push(...open); open.length = 0; }
+    const h = past.fam[it.fam], m = !!met[it.fam]; met[it.fam] = 1; const none = t => open.reduce((p, s) => p * (1 - know(t, s)), 1); return { it, open, tried, all, h, tm: all && !o.fixed ? [it.secs, it.chars, m] : null,
+      f: open.length ? s1 => (all ? G.map(t => { const z = none(t); return s1 * z + s0 * (1 - z); }) : G.map(t => open.reduce((p, s) => { const k = know(t, s); return p * (s1 * (1 - k) + s0 * k); }, 1))) : null,
+      e: open.length ? G.map(t => { const z = none(t); return d1 * z + d0 * (1 - z); }) : null,
+      ll: G.map(t => tried.reduce((l, s) => { const p = pStep(t, s.mu, s.c, s.sd); return l + Math.log(s.right ? p : 1 - p); }, 0)) }; });
+  SK.times(I.map(x => x.tm)).forEach((t, i) => { I[i].tm = t; });
+  const norm = lp => { const m = Math.max(...lp), w = lp.map(x => Math.exp(x - m)), s = w.reduce((a, b) => a + b, 0); return w.map(x => x / s); };
+  let w = I.map(() => 0.8), s1 = 0.5, next = 0, ab, tab; const n = I.length;
+  if (!I.some(x => x.f) && (o.start ?? SK.O.start) <= SK.O.start) { // nothing was left open: every answer counts as always
+    const sum = (A, use) => { const B = new Ability(); B.lp = A.lp.slice(); I.filter(use).forEach(x => x.ll.forEach((l, g) => { B.lp[g] += l; })); return B; }; tab = {}; for (const k in prior.tab) tab[k] = sum(prior.tab[k], x => x.it.topic === k);
+    return { ab: sum(prior.ab, () => true), tab, w: I.map(() => 1), dk: I.map(() => null), next: SK.O.start };
+  }
+  const mix = (f, e, wi, base) => { const q = norm(base), at = v => v.reduce((s, x, i) => s + x * q[i], 0), m = at(f), k = at(e); return f.map((x, i) => Math.log(wi * x / m + (1 - wi) * e[i] / k)); }; // the open parts: news about the topic with chance wi, almost none with the rest
+  const add = (base, use) => { // all questions of one estimate: the tried parts first, then the open ones, each against all the others
+    const T = base.lp.slice(), J = I.filter(use); J.forEach(x => x.ll.forEach((l, g) => { T[g] += l; })); const M = new Map(); for (const x of J) if (x.f) M.set(x, null);
+    for (let k = 0; k < 3; k++) for (const x of M.keys()) { const c = M.get(x), rest = c ? T.map((l, g) => l - c[g]) : T, y = mix(x.f(s1), x.e, w[I.indexOf(x)], rest); for (let g = 0; g < T.length; g++) T[g] = rest[g] + y[g]; M.set(x, y); }
+    return { T, M }; };
+  for (let round = 0; round < 4; round++) {
+    tab = {}; for (const t in prior.tab) tab[t] = add(prior.tab[t], x => x.it.topic === t);
+    const rows = I.map(x => { const A = tab[x.it.topic]; if (!A) return {}; const own = A.M.get(x), q = norm(own ? A.T.map((l, g) => l - own[g]) : A.T), th = q.reduce((s, p, g) => s + p * G[g], 0), all = x.it.steps;
+      const d = SK.shift(x.h, e => all.reduce((s, y) => s + know(th + e, y), 0) / all.length); // solved this type before, or never
+      let no = 0; G.forEach((t, g) => { if (q[g] > 1e-9) no += q[g] * all.reduce((p, s) => p * (1 - know(t + d, s)), 1); }); return { x, no }; });
+    const c = SK.read(h => rows.map(r => { if (!r.x) return [1, 1]; const skip = h * r.no + s0 * (1 - r.no), idle = d1 * r.no + d0 * (1 - r.no); return r.x.all ? [skip * r.x.tm[0], idle * r.x.tm[1]] : [1 - skip, 1 - idle]; }), past, { start: o.start, stopped: o.stopped }); s1 = c.leaves; w = c.w; next = c.next;
+  }
+  ab = add(prior.ab, () => true); const out = (T) => { const A = new Ability(); A.lp = T; return A; }; tab = {}; for (const t in prior.tab) tab[t] = out(add(prior.tab[t], x => x.it.topic === t).T);
+  return { ab: out(ab.T), tab, w, dk: I.map((x, i) => (x.all ? w[i] : null)), next: n ? next : o.start ?? SK.O.start };
+}
+/* one saved question (items of a session) as readRound wants it */
+const openRaw = raw => /^[\s;,|?.\-−]*$/.test(String(raw ?? '')), charsOf = it => (String(it.html || '') + ' ' + (it.labels || (it.steps || []).map(s => s.label || '')).join(' ')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length;
+/* every saved round again, the oldest first: { profile, past, dk: [per session, per question] }. okOf: which parts count as right; plain: the rounds in which an open part counts as wrong (as it was until 31-12) */
+function readAll(sessions, o = {}) {
+  let prof = null, past = SK.empty(); const dk = [], wid = q => ({ mean: q.mean, sd: Math.min(1.2, Math.hypot(q.sd, 0.3)) }), cal = o.calib || loadCalib(), ok = o.okOf || ((r, n, k, s) => !!s.right);
+  (sessions || []).forEach(r => {
+    const pr = prof ? Object.assign(wid(prof), { topic: Object.fromEntries(Object.entries(prof.topic || {}).map(([t, q]) => [t, wid(q)])) }) : null, R = new Session({ mode: 'fixed', seed: 1, through: r.through || MOCK_THROUGH, calib: cal, prior: pr, items: [] }), photo = new Set(r.photoQs || []);
+    const at = [], items = []; (r.items || []).forEach((it, n) => { if (!R.tab[it.topic]) return; const steps = (it.steps || []).map((s, k) => ({ c: s.c || 0, k: cal[s.key], right: ok(r, n, k, s), open: openRaw(s.was ?? s.answer) && !ok(r, n, k, s) })).filter(s => s.k).map(s => ({ ...s, mu: s.k.mu, sd: s.k.sd })); if (!steps.length) return; at.push(n); items.push({ fam: it.fam, topic: it.topic, secs: it.secs, chars: charsOf(it), paper: photo.has(n + 1) || !!(o.plain && o.plain(r)), steps }); });
+    const live = r.kind === 'live', z = readRound(items, { ab: R.ab, tab: R.tab }, { past, fixed: !live, start: SK.startAt(past, r.started), stopped: live && (r.items || []).length < (r.quiz ? 3 : 12) });
+    R.ab = z.ab; R.tab = z.tab; prof = R.profile(); const d = Array((r.items || []).length).fill(null); at.forEach((n, i) => { d[n] = z.dk[i]; }); dk.push(d);
+    past = SK.learn(past, items.map((it, i) => ({ fam: it.fam, dk: z.dk[i], right: it.steps.filter(s => s.right).length, tried: it.steps.filter(s => !s.open).length })), z.next, r.finished);
+  });
+  return { profile: prof, past, dk };
+}
+
 /* ---------- 6. Lessons, diagnostic mocks and live sessions ---------- */
 const LESSONS = PACK ? PACK.LESSONS : ['', 'Linear systems, row reduction and span', 'Proofs, span proofs and solution sets', 'Independence, linear maps and their matrices',
   'Inverse, LU factorization and determinants', 'Vector spaces, subspaces, Nul A and Col A', 'Bases, dimension and rank',
@@ -2949,7 +3076,19 @@ class Session {
     // learning from mistakes: a type answered wrong comes back with new numbers two questions later (spaced, not at once),
     // and types missed before (mocks, earlier rounds) stay "to fix" until right twice in a row. fix: {famId: right streak since the miss}
     this.due = []; this.back = {}; this.asked = {}; this.fix = {}; for (const [id, n] of Object.entries(o.fix || {})) if (this.all.some(f => f.id === id)) this.fix[id] = n;
+    // skips: read why a question was left open (readRound). past: what earlier rounds say (readAll), start: the chance of not being at work at the first question
+    this.skips = !!o.skips && !!SK; this.past = this.skips ? o.past || SK.empty() : null; this.from = this.skips ? o.start ?? SK.O.start : 0; this.mood = this.skips ? SK.mood(this.from) : 0;
+    const copy = A => { const B = new Ability(); B.lp = A.lp.slice(); return B; }; this.first = this.skips ? { ab: copy(this.ab), tab: Object.fromEntries(this.topics.map(t => [t, copy(this.tab[t])])) } : null;
   }
+  /* the whole round again, now that one more answer is there (or she stopped): the estimates, the chance per open question that it was not known, and the mood for the next question */
+  reread(stopped) {
+    if (!this.skips || !this.items.length) return; const rows = this.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, chars: charsOf(it), paper: !!it.onPaper, steps: it.steps.map((s, i) => ({ mu: s.b, sd: s.sd, c: s.c, right: it.results[i], open: !it.results[i] && openRaw(it.raws[i]) })) }));
+    if (this.from <= SK.O.start && !rows.some(r => r.steps.some(s => s.open))) return;
+    const z = readRound(rows, this.first, { past: this.past, fixed: !!this.fixed, start: this.from, stopped: !!stopped && !this.fixed });
+    this.ab.lp = z.ab.lp; for (const t of this.topics) this.tab[t].lp = z.tab[t].lp; this.items.forEach((it, i) => { it.dk = z.dk[i]; }); this.mood = SK.mood(z.next);
+  }
+  /* two in a row left open, and both probably "not now": time to offer something shorter */
+  get tired() { const L = this.items.slice(-2); return this.skips && !this.fixed && L.length === 2 && L.every(it => it.dk != null && it.dk < 0.5); }
   topicFams(t) { return this.fams.filter(f => f.topic === t); }
   mastery(t) { return (gradeOf(this.tab[t].mean(), this.cal, this.topicFams(t)) - 1) / 9; } // expected share right, typical question
   prep(f, inst) {
@@ -2968,11 +3107,13 @@ class Session {
       const mine = this.extra.includes(f), todo = f.id in this.fix; if (mine && (f.when ? !todo : !this.asked[f.id] && this.extra.some(h => h.when === f.id && h.id in this.fix && !this.asked[h.id]))) continue; // a helper: only after a mistake in the type it helps with, and then before that type
       if (mine && this.fix[f.from] === 0) continue; // from: first the reading question right, then the proof
       if (mine && !dueNow.includes(f.id) && (todo && !this.asked[f.id] ? this.given < 1 + 3 * own : own)) continue; // asked for by the tutor: all of them once in every round, spread out; when she knows the steps, one a round at most
-      const tab = this.tab[f.topic], th = tab.mean(), st = PROFILE[f.id].map((s, i) => ({ k: this.cal[`${f.id}:${i}`], c: s.c }));
+      if (mine && this.mood > 0.5) continue; // not now: these are the hard ones
+      const tab = this.tab[f.topic], th = tab.mean(), m = this.mood, st = PROFILE[f.id].map((s, i) => ({ k: this.cal[`${f.id}:${i}`], c: s.c }));
       const p = st.reduce((s, x) => s + pStep(th, x.k.mu, x.c, x.k.sd), 0) / st.length;
       const info = st.reduce((s, x) => s + infoStep(th, x.k.mu, x.c, x.k.sd), 0) / st.length;
-      let sc = -Math.abs(p - 0.65) + 0.3 * (1 - this.mastery(f.topic)) + 0.2 * tab.sd() + 0.3 * info + 0.05 * this.r();
-      if (dueNow.includes(f.id)) sc += f.when ? 4 : 1.5;                                                  // wrong two questions ago: again, new numbers (always wins)
+      let sc = m ? -Math.abs(p - 0.65 - 0.2 * m) + (1 - m) * (0.3 * (1 - this.mastery(f.topic)) + 0.2 * tab.sd() + 0.3 * info) + 0.05 * this.r() : -Math.abs(p - 0.65) + 0.3 * (1 - this.mastery(f.topic)) + 0.2 * tab.sd() + 0.3 * info + 0.05 * this.r();
+      if (m) { const h = this.past.fam[f.id]; if (h) sc += 0.3 * m * (2 * h[0] / h[1] - 1); if (this.items.some(x => x.fam === f.id && x.dk != null)) sc -= m; } // the head is somewhere else: something she solved before, and not what was just left open
+      if (dueNow.includes(f.id)) sc += (f.when ? 4 : 1.5) * (1 - m);                                                  // wrong two questions ago: again, new numbers (always wins)
       else if (mine && todo && !this.asked[f.id]) sc = 1.6 + 0.6 * this.r() + 0.3 * (1 - this.want.indexOf(f.id) / this.want.length) + (this.want.indexOf(f.id) < 3 ? 0.7 : 0) + (f.id === this.want[0] ? own / 3 : 0); // four a round at most: the very first of the list always, the first three in the tutor's list that she still has to learn always, the others drawn
       else if (f.id in this.fix && !this.due.some(d => d.id === f.id) && !this.items.some(x => x.fam === f.id)) sc += 0.3; // missed before, not fixed yet, not asked in this round
       if (sc > bs) { bs = sc; best = f; }
@@ -2993,24 +3134,28 @@ class Session {
   }
   answer(item, raws, secs) {
     item.raws = raws; item.secs = secs; item.results = item.steps.map((s, i) => checkStep(s, raws[i]));
-    const tab = this.tab[item.topic];
+    const tab = this.tab[item.topic], open = this.skips && !item.onPaper && !item.results.some(Boolean) && raws.every(openRaw); if (open) { item.waits = new Ability(); item.waits.lp = tab.lp.slice(); } // nothing is decided yet about a question that is left open
     item.steps.forEach((s, i) => {
       const ok = item.results[i], k = this.cal[s.key];
-      if (this.shadow && this.shadow[s.key]) learnDifficulty(this.shadow[s.key], tab, s.c, ok); // 1. how hard is this step really? (recorded)
+      if (!open && this.shadow && this.shadow[s.key]) learnDifficulty(this.shadow[s.key], tab, s.c, ok); // 1. how hard is this step really? (recorded)
       if (this.learn) learnDifficulty(k, tab, s.c, ok);
       this.ab.update(k.mu, s.c, ok, k.sd); tab.update(k.mu, s.c, ok, k.sd); // 2. where is she, overall and in this topic?
     });
-    if (!this.fixed) {                                                                          // 3. what to bring back
+    this.items.push(item); this.reread();
+    for (const it of this.items) if (it.waits && it.dk >= 0.5) { // probably not known (that can also become clear a few questions later): from now on like a wrong answer
+      if (this.shadow) it.steps.forEach(s => { if (this.shadow[s.key]) learnDifficulty(this.shadow[s.key], it.waits, s.c, false); }); delete it.waits; if (!this.fixed) this.missed(it); }
+    if (!this.fixed && !open) {                                                                 // 3. what to bring back
       if (item.results.every(Boolean)) {
         if (item.fam in this.fix && ++this.fix[item.fam] >= 2) delete this.fix[item.fam];
         const d = this.due.find(x => x.id === item.fam); if (d) d.at = Math.max(d.at, this.given + 2); // right just after the miss: once more, later
       }
-      else { const h = this.extra.find(f => f.when === item.fam); if (h && !this.asked[h.id]) { this.fix[h.id] = 0; if (this.extra.filter(x => this.asked[x.id]).length < 4) this.due.push({ id: h.id, at: this.given }); } // the helper comes right now, then the type itself again (a full round: the next one)
-        this.fix[item.fam] = 0; this.due = this.due.filter(d => d.id !== item.fam); if (!this.back[item.fam] && (this.asked[item.fam] || 0) < 2) { this.back[item.fam] = 1; this.due.push({ id: item.fam, at: this.given + 2 }); } } // back once per round: wrong again, a later round
+      else this.missed(item);
     }
-    this.items.push(item); return item.results;
+    return item.results;
   }
-  stop() { this.n = this.given; this.queue = []; }
+  missed(item) { const h = this.extra.find(f => f.when === item.fam); if (h && !this.asked[h.id]) { this.fix[h.id] = 0; if (this.extra.filter(x => this.asked[x.id]).length < 4) this.due.push({ id: h.id, at: this.given }); } // the helper comes right now, then the type itself again (a full round: the next one)
+        this.fix[item.fam] = 0; this.due = this.due.filter(d => d.id !== item.fam); if (!this.back[item.fam] && (this.asked[item.fam] || 0) < 2) { this.back[item.fam] = 1; this.due.push({ id: item.fam, at: this.given + 2 }); } } // back once per round: wrong again, a later round
+  stop() { const early = this.items.length < this.n; this.n = this.given; this.queue = []; if (early) this.reread(true); }
   profile() { const topic = {}; for (const t of this.topics) topic[t] = this.tab[t].snap(); return Object.assign(this.ab.snap(), { topic }); }
   summary() {
     const topics = {};
@@ -3037,11 +3182,11 @@ function replayCalib(records, base) {
 
 /* the types to fix, from her saved sessions (mocks and live, oldest first): missed, and not right twice in a row since.
    -> {famId: right streak since the last miss} */
-function fixFrom(sessions, start) { // start: what the tutor saw going wrong in the lessons {famId: 0}
-  const st = { ...(start || {}) };
+function fixFrom(sessions, start, dk) { // start: what the tutor saw going wrong in the lessons {famId: 0}; dk: readAll().dk, then a question that was probably left open for another reason says nothing
+  const st = { ...(start || {}) }, D = new Map((sessions || []).map((r, i) => [r, (dk || [])[i] || []]));
   for (const r of (sessions || []).slice().sort((a, b) => String(a.finished).localeCompare(String(b.finished))))
-    for (const it of r.items || []) {
-      if (!it.fam || !(it.steps || []).length) continue;
+    for (const [n, it] of (r.items || []).entries()) {
+      if (!it.fam || !(it.steps || []).length || (D.get(r)[n] ?? 1) < 0.5) continue;
       if (it.steps.every(x => x.right)) { if (!r.quiz && it.fam in st && ++st[it.fam] >= 2) delete st[it.fam]; } else st[it.fam] = 0;
     }
   return st;
@@ -3055,9 +3200,9 @@ function unread(s, raw) {
   const z = t.replace(/\?/g, '0').replace(/\|/g, ' ').replace(s.type === 'list' ? /λ|=|\band\b|\ben\b/g : /$^/, ' '); return (s.type === 'num' ? [parseNum(z)] : parseMat(z).flat()).every(Number.isFinite) ? '' : 'Fusion cannot read this as numbers.';
 }
 
-const api = { tips, unread, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, pairsOf, pairTxt, checkStep, keyOf, answerHtml, hintOf, mat,
+const api = { tips, unread, bare, others, rngFrom, fixFrom, LA, fmt, show, parseNum, parseVec, parseMat, pairsOf, pairTxt, checkStep, keyOf, answerHtml, hintOf, mat,
   TOPICS, BANK, EXTRA, famOf, TFBANK, IRT, pStep, infoStep, gradeOf, Ability, Session, LESSONS, famsThrough, fixedMocks, MOCK_THROUGH,
-  defaultCalib, loadCalib, learnDifficulty, replayCalib, VERSION: '0.5.0', PACK };
+  defaultCalib, loadCalib, learnDifficulty, replayCalib, readRound, readAll, openRaw, charsOf, VERSION: '0.5.0', PACK };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Fusion = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3147,7 +3292,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     select() {
       if (this.given >= this.n) return null; const met = this.items.concat(this.queue).map(x => x.topic), list = [];
       for (const f of this.fams) for (const i of use()[f.id] || []) { const k = this.cal[`${f.id}:${i}`], p = F.pStep(this.tab[f.topic].mean(), k.mu, 0.25, k.sd); // aim: about three out of four right
-        list.push({ f, i, s: -1.1 * Math.abs(p - 0.76) + (this.q.full.includes(f.topic) ? 0 : 0.35) - (met.includes(f.topic) ? 3 : 0) - (this.q.last.includes(f.id) ? 0.9 : 0) - (this.asked[f.id] ? 5 : 0) + 0.45 * this.r() }); }
+        list.push({ f, i, s: -1.1 * Math.abs(p - 0.76 - 0.12 * this.mood) + (this.q.full.includes(f.topic) ? 0 : 0.35) - (met.includes(f.topic) ? 3 : 0) - (this.q.last.includes(f.id) ? 0.9 : 0) - (this.asked[f.id] ? 5 : 0) + 0.45 * this.r() }); }
       list.sort((a, b) => b.s - a.s); let spare = null;
       for (const { f, i } of list.slice(0, 40)) { const st = this.r.at(), it = Object.assign(f.gen(this.r, { through: this.through }), { st, thr: this.through, fam: f.id }), q = turn(it, i, F.rngFrom((st ^ 0x5bd1e995) >>> 0)); if (!q) continue; if (plain(q.html).length > LONG) { spare = spare || [f, q]; continue; }
         this.asked[f.id] = 1; this.given++; return this.prep(f, q); }
@@ -3314,6 +3459,7 @@ body:has(.qk) #fusion-evidence{display:none}.qk .qtext{font-size:18px;line-heigh
     }
     const pic = later(n, o, h => (h.ab || {}).at || h.profAt || 0), p2 = pic === n ? o : n; // the picture: ab + hist (causal), profile + calibLearned (algebra)
     for (const f of ['ab', 'hist', 'profile', 'calibLearned', 'profAt']) { const v = pic[f] !== undefined ? pic[f] : p2[f]; if (v !== undefined) out[f] = v; }
+    if (pic.reread) out.reread = pic.reread; else delete out.reread; // read again once (index.html): that goes with the picture
     for (const f of ['feedback', 'letters', 'scans']) if (a[f] || b[f]) out[f] = { ...(o[f] || {}), ...(n[f] || {}) };
     if (a.sent || b.sent) { out.sent = { ...(o.sent || {}) }; for (const [k, v] of Object.entries(n.sent || {})) out.sent[k] = Math.max(v, out.sent[k] || 0); }
     if (a.fresh || b.fresh) out.fresh = (n.fresh || []).length >= (o.fresh || []).length ? n.fresh || [] : o.fresh;
@@ -4105,6 +4251,14 @@ function replayAll(sessions, okOf) {
   }
   return prof;
 }
+/* 31-12: a question that was left open counts for a topic by the chance that it was not known (skips.js), no longer as plainly wrong. Rounds from before
+   (without sk) are read again once: the picture that is kept moves by the difference between the two ways of reading; no mark and no mock result changes */
+function reread() {
+  const h0 = store.get(); if ([h0.inprog, ...(h0.parked || [])].some(q => q && !q.sk)) return; // a round from before that is not finished yet: after that one
+  if (h0.reread || !h0.profile || !h0.profile.topic || !(h0.sessions || []).some(r => !r.sk && (r.items || []).some(it => it.steps.some(s => !s.right && F.openRaw(s.answer))))) return;
+  save(h => { h.reread = 1; const cal = BANK_CAL(), a = F.readAll(h.sessions, { calib: cal, plain: r => !r.sk }).profile, b = F.readAll(h.sessions, { calib: cal }).profile, sd = (p, x, y) => Math.sqrt(Math.max(0.0225, p * p + y * y - x * x)), move = (p, x, y) => (p && x && y ? { ...p, mean: p.mean + y.mean - x.mean, sd: sd(p.sd, x.sd, y.sd) } : p);
+    if (!a || !b) return; const T = {}; for (const t in h.profile.topic) T[t] = move(h.profile.topic[t], a.topic[t], b.topic[t]); h.profile = { ...move(h.profile, a, b), topic: T }; h.profAt = (h.profAt || 0) + 1; }); // hardly newer than it was: a picture that was measured later on another device still wins, and is read again there
+}
 function recheck() {
   const h0 = store.get(); if (P || !(h0.sessions || []).length || h0.recheck === RECHECK) return;
   if (!F.checkStep({ type: 'spanbasis', G: [[1, 0, 0], [0, 1, 0]], dim: 2 }, '1, 0; 0, 1; 0, 0')) return; // an older checker: try again next time
@@ -4128,12 +4282,12 @@ function recheck() {
 
 function home() {
   clearInterval(tick); atHome = true; playing = false;
-  try { recheck(); } catch (e) { console.error('recheck', e); }
+  try { recheck(); reread(); } catch (e) { console.error('recheck', e); }
   if (store.get().openLive) save(h => { h.sessions = FusionMerge.put(h.sessions || [], h.openLive); delete h.openLive; }); // quick questions that were stopped halfway count as they are
   const h = store.get(), done = h.mocks || {}, L = through(), consent = h.consent ?? null, ip = front(h);
   const mockRow = (k, i) => { const d = done[k], last = (h.sessions || []).some(r => r.kind === k && canLook(r));
     return `<div class="pex"><div><b>Mock exam ${k}</b>${d ? '<span class="done">✓ done</span>' : ''}${d ? `<div class="mut small">${d.right}/${d.steps} steps right on ${d.date.slice(0, 10)}. ${last ? `<a href="#" data-look="${k}">Look at it again</a>` : ''}</div>` : ''}</div><div class="row"><button class="ghost" data-go="${k}">${d ? 'Do it again' : 'Start mock ' + k}</button></div></div>`; };
-  const inLive = F.famsThrough(through()), nfix = (h.sessions || []).length ? Object.keys(F.fixFrom(h.sessions, seedOf(h))).filter(id => inLive.some(f => f.id === id) || asked().includes(id)).length : 0;
+  const inLive = F.famsThrough(through()), nfix = (h.sessions || []).length ? Object.keys(F.fixFrom(h.sessions, seedOf(h), F.readAll(h.sessions, { calib: BANK_CAL() }).dk)).filter(id => inLive.some(f => f.id === id) || asked().includes(id)).length : 0;
   $('#app').innerHTML = `${U && U.back ? `<a class="back" href="${U.back}">‹ All subjects</a>` : ''}<h1>Fusion <span class="mut">· ${U ? U.title : 'Linear Algebra'}</span></h1>
   <div class="lead">Start small: three questions, one tap each.</div>
   <div id="cambox"></div>
@@ -4179,12 +4333,13 @@ function start(go, resume) {
   const prior = ip ? ip.prior : pr ? Object.assign(wid(pr), { topic: Object.fromEntries(Object.entries(pr.topic || {}).map(([t, q]) => [t, wid(q)])) }) : null;
   const live = go === 'live';
   const seed = ip ? ip.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0, thr = ip ? ip.through : live ? through() : F.MOCK_THROUGH, shadow0 = ip ? ip.shadow : h.calibLearned || null;
-  const fix = ip ? ip.fix || {} : live ? F.fixFrom(h.sessions, seedOf(h)) : {}, practise = ip ? ip.practise || [] : live ? asked() : []; // the types she missed before (mocks and rounds) and has not fixed yet
-  S = new F.Session({ mode: live ? 'live' : 'fixed', seed, through: thr, calib: BANK_CAL(), shadow: F.loadCalib(shadow0), prior, items: live ? null : MOCKS[NAMES.indexOf(go)], n: 12, fix, practise });
-  S.go = go; PHOTOS = []; startedAt = ip ? ip.started : new Date().toISOString(); S.t00 = Date.now() - 1000 * (ip ? ip.secs || 0 : 0);
+  const A = ip ? null : F.readAll(h.sessions, { calib: BANK_CAL() }), began = new Date().toISOString(), sk = ip ? ip.sk : { past: A.past, start: +FusionSkips.startAt(A.past, began).toFixed(3) }; // what earlier rounds say about questions she leaves open; an unfinished round from before goes on the way it began
+  const fix = ip ? ip.fix || {} : live ? F.fixFrom(h.sessions, seedOf(h), A.dk) : {}, practise = ip ? ip.practise || [] : live ? asked() : []; // the types she missed before (mocks and rounds) and has not fixed yet
+  S = new F.Session({ mode: live ? 'live' : 'fixed', seed, through: thr, calib: BANK_CAL(), shadow: F.loadCalib(shadow0), prior, items: live ? null : MOCKS[NAMES.indexOf(go)], n: 12, fix, practise, ...(sk ? { skips: true, ...sk } : {}) });
+  S.go = go; PHOTOS = []; startedAt = ip ? ip.started : began; S.t00 = Date.now() - 1000 * (ip ? ip.secs || 0 : 0);
   S.sid = ip ? ip.sid : `${anonId()}-${go}-${startedAt.slice(0, 19).replace(/[:T]/g, '-')}`;
-  if (ip) { let k = 0; for (const a of ip.answers) { const it = a.tw ? S.twin(S.items[S.items.length - 1] || {}) : S.next(LOOKAHEAD); if (!it) break; if (a.fam && a.fam !== it.fam) { S.queue.unshift(it); save(x => { x.inprog.answers = x.inprog.answers.slice(0, k); }); break; } S.answer(it, a.raws, a.secs); k++; } lateWork(S.items.slice(), S.sid, go).catch(console.error); } // the questions changed since then: go on from the last one that is the same
-  else save(x => { if (x.inprog) x.parked = [x.inprog, ...(x.parked || [])]; x.inprog = { go, seed, prior, through: thr, shadow: shadow0, fix, ...(practise.length ? { practise } : {}), started: startedAt, sid: S.sid, answers: [], secs: 0 }; });
+  if (ip) { let k = 0; for (const a of ip.answers) { const it = a.tw ? S.twin(S.items[S.items.length - 1] || {}) : S.next(LOOKAHEAD); if (!it) break; if (a.fam && a.fam !== it.fam) { S.queue.unshift(it); save(x => { x.inprog.answers = x.inprog.answers.slice(0, k); }); break; } it.onPaper = !!a.op; S.answer(it, a.raws, a.secs); k++; } lateWork(S.items.slice(), S.sid, go).catch(console.error); } // the questions changed since then: go on from the last one that is the same
+  else save(x => { if (x.inprog) x.parked = [x.inprog, ...(x.parked || [])]; x.inprog = { go, seed, prior, through: thr, shadow: shadow0, fix, sk, ...(practise.length ? { practise } : {}), started: startedAt, sid: S.sid, answers: [], secs: 0 }; });
   clearInterval(tick); tick = setInterval(() => { const el = $('#clock'); if (el) el.textContent = clock(); }, 1000);
   nextQ();
 }
@@ -4192,8 +4347,8 @@ function start(go, resume) {
 const quickTopics = () => Object.keys(F.TOPICS).filter(t => F.famsThrough(through()).some(f => f.topic === t && FusionQuiz.usable[f.id])).map(id => ({ id, name: F.TOPICS[id] }));
 function quick() {
   clearInterval(tick); FusionPair.off(); if (store.get().openLive) save(h => { h.sessions = FusionMerge.put(h.sessions || [], h.openLive); delete h.openLive; });
-  atHome = false; playing = true; pend = {}; PHOTOS = []; const h = store.get(), pr = h.profile, wid = q => ({ mean: q.mean, sd: Math.min(1.2, Math.hypot(q.sd, 0.3)) }), full = FusionQuiz.filled(h.sessions);
-  S = new FusionQuiz.Quiz({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, through: through(), calib: BANK_CAL(), prior: pr ? Object.assign(wid(pr), { topic: Object.fromEntries(Object.entries(pr.topic || {}).map(([t, q]) => [t, wid(q)])) }) : null, quiz: { full, last: FusionQuiz.lastFams(h.sessions) } });
+  atHome = false; playing = true; pend = {}; PHOTOS = []; const h = store.get(), pr = h.profile, wid = q => ({ mean: q.mean, sd: Math.min(1.2, Math.hypot(q.sd, 0.3)) }), full = FusionQuiz.filled(h.sessions), A = F.readAll(h.sessions, { calib: BANK_CAL() });
+  S = new FusionQuiz.Quiz({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, through: through(), calib: BANK_CAL(), prior: pr ? Object.assign(wid(pr), { topic: Object.fromEntries(Object.entries(pr.topic || {}).map(([t, q]) => [t, wid(q)])) }) : null, quiz: { full, last: FusionQuiz.lastFams(h.sessions) }, skips: true, past: A.past, start: FusionSkips.startAt(A.past, new Date().toISOString()) });
   const M = S; S.go = 'live'; startedAt = new Date().toISOString(); S.t00 = Date.now(); S.sid = `${anonId()}-quick-${startedAt.slice(0, 19).replace(/[:T]/g, '-')}`;
   const leave = to => () => { if (S === M) S.stop(); to(); };
   FusionQuick.run({ n: S.n, topics: quickTopics(), full, draw: html => { $('#app').innerHTML = html; },
@@ -4306,7 +4461,7 @@ function paintGot(it) { // per part: what the picture says instead of the boxes,
   if ($('#fixq')) $('#fixq').onclick = () => { it.open = true; paintGot(it); const e = boxes(0)[0]; if (e) e.focus(); };
 }
 function putStep(s, i, text) { // true: it fitted and is in the boxes
-  if (text == null) return false; const E = boxes(i), num = x => Number.isFinite(F.parseNum(x)), rows = String(text).split(/[;\n]+/).map(r => r.replace(/[()\[\]{}]/g, ' ').trim()).filter(Boolean).map(r => r.split(/[,\s]+/).filter(Boolean)); let v = null;
+  if (text == null) return false; const E = boxes(i), num = x => Number.isFinite(F.parseNum(x)), rows = String(text).split(/[;\n]+/).map(r => F.bare(r).replace(/[()\[\]{}]/g, ' ').trim()).filter(Boolean).map(r => r.split(/[,\s]+/).filter(Boolean)); let v = null;
   if (s.type === 'choice') { const w = String(text).trim().toLowerCase(), o = $$(`input[name=s${i}]`).find(e => e.value.toLowerCase() === w); if (!o) return false; o.checked = true; o.dataset.copy = o.value; return true; }
   if (KT(s)) { let v = null; const t = String(text).trim(); if (KT(s).input === 'cells') { for (const re of [/\s*[;\n]+\s*/, /\s*,\s+/, /[,\s]+/]) { const a = t.replace(/^[(\[]|[)\]]$/g, '').split(re).filter(Boolean); if (a.length === E.length) { v = a.map(x => x.replace(/^.*[=:]\s*/, '')); break; } } } else if (t) v = [KT(s).input === 'code' ? t : t.replace(/\s*\n\s*/g, ' ')]; if (!v) return false; E.forEach((e, k) => { e.value = v[k]; e.dataset.copy = v[k]; e.classList.add('fromph'); e.dispatchEvent(new Event('input')); }); return true; }
   if (s.type === 'order') { const t = String(text).trim(); if (!/^[A-Za-z]([\s,;.>→-]*[A-Za-z]){2,9}$/.test(t) || /[A-Za-z]{2}/.test(t) && !/^[A-G]+$/.test(t)) return false; E[0].value = t; E[0].dataset.copy = t; E[0].classList.add('fromph'); return true; }
@@ -4351,8 +4506,8 @@ function submit() {
   raws.forEach((r, i) => notRead(i, r));
   const stop = cur.steps.map((s, i) => { try { return KT(s) && KT(s).hold ? KT(s).hold(s, raws[i]) : ''; } catch (e) { return ''; } }).find(Boolean); if (stop && !confirm(`${stop}\n\nSubmit anyway?`)) return; // Fusion itself cannot run this: say so before it counts
   const st0 = store.get(), ahead = front(st0, S.sid); if (ahead && ahead.sid === S.sid && ahead.answers.length > S.items.length) { alert('You went on with this at another device. Fusion goes on from there.'); save(h => { front(h, S.sid); }); return start(ahead.go, true); }
-  const secs = Math.round((Date.now() - t0) / 1000); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); tipsOf(cur); persist();
-  save(h => { const q = front(h, S.sid); if (q && q.answers.length === S.items.length - 1) { q.answers.push(Object.assign({ fam: cur.fam, raws, secs, ph: S.phq && S.phq.has(S.items.length) ? 1 : 0 }, cur.twin ? { tw: 1 } : {})); q.secs = (Date.now() - S.t00) / 1000; } });
+  const secs = Math.round((Date.now() - t0) / 1000); cur.onPaper = !!(S.phq && S.phq.has(S.items.length + 1)); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); tipsOf(cur); persist();
+  save(h => { const q = front(h, S.sid); if (q && q.answers.length === S.items.length - 1) { q.answers.push(Object.assign({ fam: cur.fam, raws, secs, ph: S.phq && S.phq.has(S.items.length) ? 1 : 0, op: cur.onPaper ? 1 : 0 }, cur.twin ? { tw: 1 } : {})); q.secs = (Date.now() - S.t00) / 1000; } });
   sendWork(cur, S.items.length);
   if (S.feedback === 'each') return feedback(cur);
   nextQ();
@@ -4371,8 +4526,8 @@ const lateOf = r => { if (r && canLook(r)) lateWork(r.items.map((_, n) => itemOf
 /* a right answer on paper counts, also when its box was empty or was read wrong: two markers saw it in the picture (hub.js, `fixed`). The mark, the result and the measured picture follow, once */
 function rightOnPaper(sid, marks) {
   const F1 = Object.entries(marks || {}).filter(([, m]) => m.state === 'final' && m.ts >= 0 && (m.fixed || []).length); if (!F1.length) return []; const done = [];
-  const lift = (A, b, c) => F.IRT.grid.forEach((t, i) => { const p = F.pStep(t, b, c, F.IRT.sdB); A.lp[i] += Math.log(p) - Math.log(1 - p); }), snap = (p, b, c) => { const A = new F.Ability(p.mean, p.sd); lift(A, b, c); return A.snap(); };
-  save(h => { const r = (h.sessions || []).find(x => sidOf(x) === sid); if (!r) return; for (const [k, m] of F1) { const it = r.items[k - 1]; for (const i of m.fixed) { const s = it && it.steps[i]; if (!s || s.right) continue; Object.assign(s, { right: true, was: s.answer || '', answer: s.answerKey, paper: 1 }); delete s.tip; delete s.why; done.push([+k, i, s.answer]); if (h.profile && h.profile.sd) { const T = (h.profile.topic || {})[it.topic]; Object.assign(h.profile, snap(h.profile, s.b, s.c)); if (T) h.profile.topic[it.topic] = snap(T, s.b, s.c); } } }
+  const lift = (A, b, c, w) => { const q = A.w(), P1 = F.IRT.grid.map(t => F.pStep(t, b, c, F.IRT.sdB)), m = P1.reduce((s, p, i) => s + q[i] * (1 - p), 0); P1.forEach((p, i) => { A.lp[i] += Math.log(p) - Math.log(w * (1 - p) / m + 1 - w); }); }, snap = (p, b, c, w) => { const A = new F.Ability(p.mean, p.sd); lift(A, b, c, w); return A.snap(); }; // w: how far it had counted as not known
+  save(h => { const r = (h.sessions || []).find(x => sidOf(x) === sid); if (!r) return; for (const [k, m] of F1) { const it = r.items[k - 1]; for (const i of m.fixed) { const s = it && it.steps[i]; if (!s || s.right) continue; Object.assign(s, { right: true, was: s.answer || '', answer: s.answerKey, paper: 1 }); delete s.tip; delete s.why; done.push([+k, i, s.answer]); if (h.profile && h.profile.sd) { const T = (h.profile.topic || {})[it.topic]; const w = it.dk ?? 1; Object.assign(h.profile, snap(h.profile, s.b, s.c, w)); if (T) h.profile.topic[it.topic] = snap(T, s.b, s.c, w); } } }
     if (!done.length) return; h.profAt = FusionHub.now(); const mk = (h.mocks || {})[r.kind]; if (mk && mk.date === r.finished) mk.right = r.items.reduce((a, i) => a + i.steps.filter(s => s.right).length, 0); });
   return done; // [question, part, the right answer]
 }
@@ -4380,7 +4535,7 @@ const rightHtml = s => { let x = null; try { x = P && s.type === 'choice' ? esca
 /* a finished mock or round from her saved sessions, to look at it again (comments on her working can come later) */
 function itemOf(r, n) {
   const it = r.items[n], mk = NAMES.indexOf(r.kind) >= 0 ? MOCKS[NAMES.indexOf(r.kind)][n] : null, m = mk && mk.fam === it.fam ? mk : null;
-  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), paper: it.steps.map(s => !!s.paper), whys: it.steps.map(s => s.why || ''), ...(it.steps.some(s => s.tip) ? { tips: it.steps.map(s => s.tip || '') } : {}), ...(m && it.html === m.html ? { st: m.st, thr: m.thr, full: m.steps, prev: (r.items[n - 1] || {}).html } : {}),
+  return { fam: it.fam, topic: it.topic, html: it.html || (m ? m.html : ''), sol: it.sol || (m ? m.sol : ''), raws: it.steps.map(s => s.answer || ''), results: it.steps.map(s => !!s.right), paper: it.steps.map(s => !!s.paper), whys: it.steps.map(s => s.why || ''), onPaper: (r.photoQs || []).includes(n + 1), ...(it.steps.some(s => s.tip) ? { tips: it.steps.map(s => s.tip || '') } : {}), ...(m && it.html === m.html ? { st: m.st, thr: m.thr, full: m.steps, prev: (r.items[n - 1] || {}).html } : {}),
     steps: it.steps.map((s, k) => ({ ...(specOf(r, n, k) || {}), answerKey: s.answerKey, label: (it.labels || [])[k] || (m && m.steps[k] ? m.steps[k].label : '') })) };
 }
 const canLook = r => r.items && r.items.length && itemOf(r, 0).html, sidOf = r => r.sid || `${r.anon || anonId()}-${r.kind}-${String(r.finished).slice(0, 19)}`.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -4415,15 +4570,17 @@ function review(it, k) {
   return `<div class="card"><div class="eyebrow">Question ${k} · ${F.TOPICS[it.topic]} · <span data-nr>${it.results.filter(Boolean).length}</span>/${it.results.length} right</div>
     <div class="qtext">${opened(it.html)}</div>
     ${it.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div>
-      <div>${it.results[i] ? '<span class="ok">✓ right</span>' : '<span class="bad">✗ not right</span>'} &nbsp;${it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">${(it.paper || [])[i] ? 'on your paper' : 'you'}: ${s.type === 'pairs' && it.raws[i] ? escapeHtml(it.raws[i]).split(/;\s*/).map(x => '(' + x.replace(' | ', ') with eigenvalue ')).join(', and ') : escapeHtml(it.raws[i] || '(blank)')}</span>`}
+      <div>${it.results[i] ? '<span class="ok">✓ right</span>' : `<span class="bad">${F.openRaw(it.raws[i]) && !it.onPaper ? 'left open' : '✗ not right'}</span>`} &nbsp;${!it.results[i] && F.openRaw(it.raws[i]) && !it.onPaper ? '' : it.raws[i] && KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(it.raws[i])}</pre>` : `<span class="mut">${(it.paper || [])[i] ? 'on your paper' : 'you'}: ${s.type === 'pairs' && it.raws[i] ? escapeHtml(it.raws[i]).split(/;\s*/).map(x => '(' + x.replace(' | ', ') with eigenvalue ')).join(', and ') : escapeHtml(it.raws[i] || '(blank)')}</span>`}
       ${it.results[i] ? (tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : '') : `${tipsOf(it)[i] ? `<div class="tip">${escapeHtml(tipsOf(it)[i])}</div>` : ''}${(it.whys || [])[i] ? `<div class="why">${escapeHtml(it.whys[i])}</div>` : ''}<div>Answer: ${rightHtml(s)}</div>`}</div></div>`).join('')}
     <div class="sol"><b>Worked solution</b>${neat(it.sol)}</div><div class="wnote" data-wn="${k}"></div><div class="thq" data-ph="${k}"></div><div class="noprint" data-ap="${k}"></div></div>`;
 }
 function feedback(it) {
-  const last = S.items.length >= S.n;
-  $('#app').innerHTML = band() + review(it, S.items.length) + `<div class="card feel"><span class="lbl">How did it feel?</span>
+  const last = S.items.length >= S.n, rest = !last && S.go === 'live' && S.tired; // two left open in a row, probably no head for it now
+  $('#app').innerHTML = band() + (rest ? `<div class="card" id="rest"><b>Two left open in a row. That is fine.</b><div class="mut">You can also do something shorter now.</div>
+    <div class="row"><button id="nx">An easier one</button>${quickTopics().length ? '<button class="ghost" id="q3">3 quick questions</button>' : ''}<button class="ghost" id="stop">Stop for now</button></div></div>` : '') + review(it, S.items.length) + (rest ? '' : `<div class="card feel"><span class="lbl">How did it feel?</span>
     ${['easy', 'ok', 'hard'].map(f => `<button class="ghost" data-feel="${f}">${f}</button>`).join('')}</div>
-    <div class="row"><button id="nx">${last ? 'See results' : 'Next question'}</button>${!last && S.go === 'live' && !it.results.every(Boolean) ? '<button class="ghost" id="tw">Try one like it</button>' : ''}${last ? '' : '<button class="ghost" id="stop">Stop here</button>'}</div>`;
+    <div class="row"><button id="nx">${last ? 'See results' : 'Next question'}</button>${!last && S.go === 'live' && !it.results.every(Boolean) ? '<button class="ghost" id="tw">Try one like it</button>' : ''}${last ? '' : '<button class="ghost" id="stop">Stop here</button>'}</div>`);
+  if ($('#q3')) $('#q3').onclick = () => { S.stop(); finish(); quick(); }; // the round is kept as far as it went
   if ($('#tw')) $('#tw').onclick = () => { const t = S.twin(it); if (t) S.queue.unshift(t); nextQ(); }; // fix it now: the same type, new numbers
   $$('[data-feel]').forEach(b => b.onclick = () => { it.feel = b.dataset.feel; $$('[data-feel]').forEach(x => x.className = x === b ? '' : 'ghost'); });
   $('#nx').onclick = nextQ; if ($('#stop')) $('#stop').onclick = () => { S.stop(); finish(); };
@@ -4433,15 +4590,15 @@ function feedback(it) {
 /* ---------- results ---------- */
 /* one finished mock, round or set of quick questions, as it is kept in her sessions */
 function recordOf(sum) {
-  return { app: P ? P.app : 'fusion-linalg', version: F.VERSION, anon: anonId(), sid: S.sid, consent: store.get().consent ?? null, kind: S.go, through: S.through,
+  return { app: P ? P.app : 'fusion-linalg', version: F.VERSION, anon: anonId(), sid: S.sid, consent: store.get().consent ?? null, kind: S.go, through: S.through, ...(S.skips ? { sk: 1 } : {}),
     started: startedAt, finished: new Date().toISOString(), profile: S.profile(), grade: sum.mid, lo: sum.lo, hi: sum.hi, pass: sum.pass,
-    items: S.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, feel: it.feel || null, thetaAtSelect: +it.thetaAtSelect.toFixed(3),
+    items: S.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, feel: it.feel || null, ...(it.dk != null ? { dk: +it.dk.toFixed(2) } : {}), thetaAtSelect: +it.thetaAtSelect.toFixed(3),
       html: it.html, labels: it.steps.map(s => s.label), sol: it.sol,
       steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), ...(s.shown ? { shown: s.shown } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans, end: s.end, gen: s.gen, after: s.after } })) })) };
 }
 function finish() {
   clearInterval(tick); FusionPair.off();
-  if (!S.items.length) { save(throwAway); return home(); } playing = false;
+  if (!S.items.length) { save(throwAway); return home(); } playing = false; persist();
   const sum = S.summary(), h0 = store.get(), right = S.items.reduce((s, it) => s + it.results.filter(Boolean).length, 0), steps = S.items.reduce((s, it) => s + it.results.length, 0);
   const record = recordOf(sum);
   const ip0 = (front(h0, S.sid) || { answers: [] }).answers, withPh = new Set([...ip0.map((a, i) => (a.ph ? i + 1 : 0)).filter(Boolean), ...(S.phq || [])]); record.photoQs = [...withPh];
