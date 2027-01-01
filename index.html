@@ -117,8 +117,8 @@ details.lines{margin-top:12px}details.lines summary{cursor:pointer;font-weight:6
 .wnote{background:#f5eee4;border-left:0;border-radius:14px;padding:12px 16px}
 .phbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(36,34,31,.17);color:var(--ink);background:transparent;border-radius:999px;padding:8px 18px;font-size:15px;font-weight:500}
 .phbtn:hover{background:rgba(36,34,31,.05)}.phbtn svg,.btn svg{flex:none}label.btn{display:inline-flex;align-items:center;gap:8px}
-.way+.thq:not(:empty){margin:10px 0 16px}.way{margin:14px 0 14px;align-items:center}.way .mut{font-size:15px}.got{margin:2px 0 6px}.got:empty{display:none}.got .m,.got b{font-size:17px}.miss{color:var(--acc)}#rdn:not(:empty){margin:12px 0 2px}button.lnk{background:none;border:0;padding:0;box-shadow:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}button.lnk:hover{background:none;color:var(--acc)}
-.thq img,.thumbs img{border-radius:12px;border:0;box-shadow:0 1px 3px rgba(60,45,30,.18)}
+.way+.thq:not(:empty){margin:10px 0 16px}.way{margin:14px 0 14px;align-items:center}.way .mut{font-size:15px}.got{margin:2px 0 6px}.got:empty{display:none}.got .m,.got b{font-size:17px}.miss{color:var(--acc)}#rdn:not(:empty){margin:12px 0 2px}#dbt:not(:empty){margin:16px 0 4px;padding:16px 20px;background:#f5eee2;border-radius:16px}#dbt>div{margin-top:8px}#dbt .row{margin-top:14px}button.lnk{background:none;border:0;padding:0;box-shadow:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}button.lnk:hover{background:none;color:var(--acc)}
+.thq img,.thumbs img{max-width:100%;object-fit:cover;border-radius:12px;border:0;box-shadow:0 1px 3px rgba(60,45,30,.18)}
 .hubchip{top:14px;right:16px;padding:6px 14px;border-radius:999px;background:rgba(251,249,245,.85);color:var(--ok);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(60,45,30,.12);font-size:12.5px;font-weight:500}.hubchip.off{background:rgba(251,249,245,.85);color:var(--mut)}
 details summary{color:var(--ink);font-weight:500}
 details.foot{margin-top:6px;font-size:14px}details.foot summary{color:var(--mut);font-weight:400;padding:4px 0}details.foot[open]{background:var(--card);border-radius:18px;padding:12px 18px}
@@ -2672,7 +2672,7 @@ const BANK = PACK ? PACK.BANK : [
       return { html: `Let y = ${col(y)} and u = ${col(u)}.`,
         steps: [{ label: 'ŷ, the orthogonal projection of y onto Span{u}', type: 'vec', ans: p, w: () => { const yu = LA.dot(y, u), k = yu / LA.dot(y, y); return [[u.map(x => yu * x), 'Divide by u·u too.'], [z, 'This is y − ŷ: the part orthogonal to u.'], [y.map(x => k * x), 'This is u projected onto y.'], [p.map(x => -x), 'Check the sign of y·u.'], [u, 'Multiply u by (y·u)/(u·u).']]; } },
           { label: 'z = y − ŷ, the component of y orthogonal to u', type: 'vec', ans: z, db: 0.1, w: () => [[y.map((x, i) => x + p[i]), 'Subtract ŷ, do not add it.'], [z.map(x => -x), 'This is ŷ − y: the other way around.'], [p, 'This is ŷ itself.'], ...z.map((_, i) => [z.map((x, j) => (i === j ? y[i] + p[i] : x)), `Check entry ${i + 1}.`])] }],
-        sol: `ŷ = ${frac('y·u', 'u·u')} u = ${ratio(LA.dot(y, u), LA.dot(u, u), ' u', true)} = ${bold(vecNum(p))}.<br>z = y − ŷ = ${bold(vecNum(z))}.<br>Check: z·u = 0.` };
+        sol: `<b>First the two dot products:</b><br>y·u = ${sumLine(y, u)}<br>u·u = ${sumLine(u, u)}<br>ŷ = ${frac('y·u', 'u·u')} u = ${ratio(LA.dot(y, u), LA.dot(u, u), ' u', true)} = ${bold(vecNum(p))}.<br>z = y − ŷ = ${bold(vecNum(z))}.<br>Check: z·u = 0.` };
     } },
   { id: 'projplane', topic: 'ORT', lesson: 8, b: 0.5, name: 'Projection onto a plane (orthogonal basis)',
     gen(r) {
@@ -3622,7 +3622,7 @@ body:has(.qk) #fusion-evidence{display:none}.qk .qtext{font-size:18px;line-heigh
   async function photo(sid, q, i) { try { const r = await call(`/photo?sid=${encodeURIComponent(sid)}&q=${q}&i=${i}`, { timeout: 30000 }); return r.status === 200 ? r.j.data : null; } catch (e) { return null; } }
 
   const pageId = Math.random().toString(36).slice(2, 12);
-  async function read(b) { const r = await call('/read', { method: 'POST', body: { ...b, page: pageId }, timeout: 45000 }); if (r.status !== 200) throw new Error('hub ' + r.status); return r.j.answers; } // the answers written on the photo, one per part (null: not there)
+  async function read(b) { const r = await call('/read', { method: 'POST', body: { ...b, page: pageId }, timeout: 45000 }); if (r.status !== 200) throw new Error('hub ' + r.status); return Object.assign(r.j.answers, { sure: r.j.sure || [] }); } // the answers written on the photo, one per part (null: not there); sure: false where Fusion is not fully sure of what it read
 
   /* ---------- a photo of the working: smaller and JPEG (about 150 to 300 KB, never above 1.4 MB) ---------- */
   function shrink(file, max = 1600) {
@@ -4361,7 +4361,7 @@ function start(go, resume) {
   S = new F.Session({ mode: live ? 'live' : 'fixed', seed, through: thr, calib: BANK_CAL(), shadow: F.loadCalib(shadow0), prior, items: live ? null : MOCKS[NAMES.indexOf(go)], n: 12, fix, practise, ...(sk ? { skips: true, ...sk } : {}) });
   S.go = go; PHOTOS = []; startedAt = ip ? ip.started : began; S.t00 = Date.now() - 1000 * (ip ? ip.secs || 0 : 0);
   S.sid = ip ? ip.sid : `${anonId()}-${go}-${startedAt.slice(0, 19).replace(/[:T]/g, '-')}`;
-  if (ip) { let k = 0; for (const a of ip.answers) { const it = a.tw ? S.twin(S.items[S.items.length - 1] || {}) : S.next(LOOKAHEAD); if (!it) break; if (a.fam && a.fam !== it.fam) { S.queue.unshift(it); save(x => { x.inprog.answers = x.inprog.answers.slice(0, k); }); break; } it.onPaper = !!a.op; S.answer(it, a.raws, a.secs); k++; } lateWork(S.items.slice(), S.sid, go).catch(console.error); } // the questions changed since then: go on from the last one that is the same
+  if (ip) { let k = 0; for (const a of ip.answers) { const it = a.tw ? S.twin(S.items[S.items.length - 1] || {}) : S.next(LOOKAHEAD); if (!it) break; if (a.fam && a.fam !== it.fam) { S.queue.unshift(it); save(x => { x.inprog.answers = x.inprog.answers.slice(0, k); }); break; } it.onPaper = !!a.op; if (a.saw) it.saw = a.saw; S.answer(it, a.raws, a.secs); k++; } lateWork(S.items.slice(), S.sid, go).catch(console.error); } // the questions changed since then: go on from the last one that is the same
   else save(x => { if (x.inprog) x.parked = [x.inprog, ...(x.parked || [])]; x.inprog = { go, seed, prior, through: thr, shadow: shadow0, fix, sk, ...(practise.length ? { practise } : {}), started: startedAt, sid: S.sid, answers: [], secs: 0 }; });
   clearInterval(tick); tick = setInterval(() => { const el = $('#clock'); if (el) el.textContent = clock(); }, 1000);
   nextQ();
@@ -4445,7 +4445,7 @@ function nextQ() {
     <div class="qtext">${cur.html}</div>
     <div class="row way"><label class="phbtn">${CAM}Add picture<input type="file" id="phq" accept="image/*" multiple style="display:none"></label>${FusionPair.button()}<span class="mut">${canRead() ? 'of your answer on paper, or type it below' : 'of your working; your answers go in the boxes'}</span></div><div class="thq" id="thq"></div>
     ${cur.steps.map((s, i) => `<div class="step"><div class="q">(${'abcdefgh'[i]}) ${s.label}</div><div data-in="${i}">${inputFor(s, i)}${HINT[s.type] ? `<div class="hint mut">${HINT[s.type]}</div>` : ''}</div><div class="got" data-got="${i}"></div></div>`).join('')}
-    <div id="rdn" role="status"></div>
+    <div id="rdn" role="status"></div><div id="dbt" role="status"></div>
     <div class="row"><button id="sub">Submit</button>${S.go === 'live' && S.items.length ? '<button class="ghost" id="stop">Stop here</button>' : ''}</div></div>`;
   const it0 = cur, S0 = S, qn = S.items.length + 1, thq = async () => { const a = (await FusionHub.idb.get(phKey(S.sid, qn)).catch(() => null)) || [], box = $('#thq'); if (!box) return; box.innerHTML = a.map((p, j) => `<div class="th"><img src="${p}" alt="Photo ${j + 1}"><button class="ghost x" data-x="${j}" aria-label="Remove this photo">×</button></div>`).join(''); $$('#thq [data-x]').forEach(b => b.onclick = async () => { a.splice(+b.dataset.x, 1); await FusionHub.idb.put(phKey(S.sid, qn), a); if (!a.length && S.phq) S.phq.delete(qn); thq(); if (S === S0 && cur === it0) { uncopy(it0); fillFromPhoto(it0, S0, qn); } }); };
   const add = fs => { const SS = S; // files from this device, or pictures that a phone sent (text)
@@ -4459,7 +4459,7 @@ function nextQ() {
   $$('#app [data-run]').forEach(b => b.onclick = () => runCode(+b.dataset.run));
   $$('#app textarea.code').forEach(el => { const fit = () => { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 2, 64) + 'px'; }; el.oninput = fit; el.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCode(+el.dataset.s); } }; });
   $$('#app [data-live]').forEach(d => { const el = d.previousElementSibling, i = +d.dataset.live; el.oninput = () => { d.innerHTML = el.value.trim() ? KT(cur.steps[i]).live(cur.steps[i], el.value) : ''; }; });
-  $('#sub').onclick = submit;
+  $('#sub').onclick = submit; $('#sub').closest('.card').addEventListener('input', noDoubt);
   if ($('#stop')) $('#stop').onclick = () => { S.stop(); finish(); };
   $$('#app input.t, #app input.cell').forEach(el => el.onkeydown = e => { if (e.key === 'Enter') submit(); });
   $$('#app .readas:not([data-live])').forEach(d => { const el = d.previousElementSibling; el.oninput = () => { d.innerHTML = readAs(el.value); }; });
@@ -4477,9 +4477,10 @@ function reading(it, state) {
   it.rd = { state }; if (cur !== it || !$('#rdn')) return; const go = it.go && state !== 'busy'; if (go) it.go = false; paintGot(it); if (!go) return; if (emptySteps(it).length) mayGo(it.steps.map((s, i) => readRaw(s, i))); else submit(); // Submit was pressed while it was being read
 }
 function paintGot(it) { // per part: what the picture says instead of the boxes, or why the boxes are still there
+  noDoubt();
   const d = $('#rdn'), st = (it.rd || {}).state, miss = emptySteps(it), ph = st && st !== 'typed'; let copied = 0; if (!d) return;
   it.steps.forEach((s, i) => { const box = $(`[data-in="${i}"]`), g = $(`[data-got="${i}"]`), E = s.type === 'choice' ? $$(`input[name=s${i}]:checked`) : boxes(i), mine = ph && E.length && E.every(e => e.dataset.copy !== undefined && e.value === e.dataset.copy), wait = st === 'busy' && miss.includes(i); if (mine) copied++;
-    box.hidden = !it.open && (mine || wait); g.innerHTML = it.open || !ph ? '' : mine ? `<span class="mut">From your picture:</span> ${showRaw(s, i)}` : wait ? '<span class="mut">Reading your picture…</span>' : !miss.includes(i) || st === 'fail' ? '' : (it.odd || {})[i] ? `<span class="miss">In your picture Fusion read “${escapeHtml(it.odd[i])}”. Write it here as ${escapeHtml(shapeOf(s))}.</span>` : '<span class="miss">Not found in your picture. Type it here, or add a sharper picture.</span>'; });
+    box.hidden = !it.open && (mine || wait); g.innerHTML = it.open || !ph ? '' : mine ? `<span class="mut">${(it.doubt || {})[i] === readRaw(s, i) ? 'From your picture, but Fusion is not fully sure:' : 'From your picture:'}</span> ${showRaw(s, i)}` : wait ? '<span class="mut">Reading your picture…</span>' : !miss.includes(i) || st === 'fail' ? '' : (it.odd || {})[i] ? `<span class="miss">In your picture Fusion read “${escapeHtml(it.odd[i])}”. Write it here as ${escapeHtml(shapeOf(s))}.</span>` : '<span class="miss">Not found in your picture. Type it here, or add a sharper picture.</span>'; });
   d.className = 'mut'; d.innerHTML = !ph || it.open ? '' : st === 'busy' ? linkBtn('fixq', 'Type it instead') : st === 'fail' ? '<b class="miss">Your picture cannot be read right now.</b> Type your answer, or just submit: your picture is kept, and a right answer on it still counts.' : copied ? 'Not what you wrote? ' + linkBtn('fixq', 'Correct it') : '';
   if ($('#fixq')) $('#fixq').onclick = () => { it.open = true; paintGot(it); const e = boxes(0)[0]; if (e) e.focus(); };
 }
@@ -4497,7 +4498,7 @@ function putStep(s, i, text) { // true: it fitted and is in the boxes
   if (!v || v.length !== E.length) return false; E.forEach((e, k) => { e.value = v[k]; e.dataset.copy = v[k]; e.classList.add('fromph'); e.dispatchEvent(new Event('input')); }); return true;
 }
 function uncopy(it) { // the photos changed: what was copied from them goes, unless the student corrected it; a read that still runs does not count any more
-  it.turn = (it.turn || 0) + 1; it.open = it.left = it.go = false; it.odd = {};
+  it.turn = (it.turn || 0) + 1; it.open = it.left = it.go = false; it.odd = {}; it.doubt = {};
   it.steps.forEach((s, i) => { const all = s.type === 'choice' ? $$(`input[name=s${i}]`) : boxes(i), E = s.type === 'choice' ? all.filter(e => e.checked) : all;
     if (E.length && E.every(e => e.dataset.copy !== undefined && e.value === e.dataset.copy)) E.forEach(e => { if (e.type === 'radio') e.checked = false; else { e.value = ''; e.dispatchEvent(new Event('input')); } });
     all.forEach(e => { delete e.dataset.copy; e.classList.remove('fromph'); }); });
@@ -4507,7 +4508,7 @@ async function fillFromPhoto(it, SS, qn) {
   const ph = (await FusionHub.idb.get(phKey(SS.sid, qn)).catch(() => null)) || []; if (!ph.length) return reading(it, 'typed');
   const gone = () => cur !== it || it.turn !== turn || S !== SS;
   for (let k = 0; k < 2 && !r && !gone(); k++) { if (k) await new Promise(x => setTimeout(x, 3000)); if (gone()) return; try { r = await readWork({ photos: ph, question: plain(it.html), parts: it.steps.map(s => ({ label: plain(s.label), shape: shapeOf(s) })) }); } catch (e) { r = null; } } // busy or away: once more
-  if (gone()) return; let n = 0; const odd = [], todo = emptySteps(it); it.odd = {}; for (const i of todo) if (r) { if (putStep(it.steps[i], i, r[i])) n++; else if (r[i] != null) { odd.push(`(${'abcdefgh'[i]}) ${r[i]}`); it.odd[i] = r[i]; } }
+  if (gone()) return; let n = 0; const odd = [], todo = emptySteps(it); it.odd = {}; it.doubt = {}; for (const i of todo) if (r) { if (putStep(it.steps[i], i, r[i])) { n++; if (r.sure && r.sure[i] === false) it.doubt[i] = readRaw(it.steps[i], i); } else if (r[i] != null) { odd.push(`(${'abcdefgh'[i]}) ${r[i]}`); it.odd[i] = r[i]; } }
   if (todo.length && (!n || odd.length)) FusionHub.trouble('photo', { ...askedNow(), msg: !r ? 'the picture could not be read' : odd.length ? 'read, but it does not fit the boxes' : 'no answer found in the picture', typed: odd, photos: ph.length });
   reading(it, n ? 'filled' : !emptySteps(it).length ? 'typed' : r ? 'none' : 'fail');
 }
@@ -4523,14 +4524,28 @@ function mayGo(raws) { // something is empty: wait for the photo once, and never
   const miss = raws.map((r, i) => (emptyRaw(r, i) ? i : -1)).filter(i => i >= 0); it.odd = it.odd || {}; paintGot(it); miss.forEach(i => { $(`[data-in="${i}"]`).hidden = false; }); d.className = '';
   d.innerHTML = `<b>${letters(miss)} ${miss.length > 1 ? 'are' : 'is'} still open.</b> Type ${miss.length > 1 ? 'them' : 'it'}, add a sharper picture, or ${linkBtn('without', `submit without ${letters(miss)}`)}`; $('#without').onclick = () => { it.left = true; submit(); }; return false;
 }
+/* Fusion is not fully sure of what it read: typed in a way it cannot read, or a picture in which a digit or a sign could be another one. Before the answer counts the page says what
+   it saw and what that gives (in a mock only what it saw), and the student corrects it or says that it is right (ENIS, 1-1-2027). The right answer is shown only after that */
+const noDoubt = () => { const d = $('#dbt'); if (d && d.innerHTML) { d.innerHTML = ''; $('#sub').hidden = $('#rdn').hidden = false; } };
+function certain(raws) {
+  const it = cur, kept = it.kept = it.kept || {}, each = S.feedback === 'each', L = [];
+  it.steps.forEach((s, i) => { const r = raws[i], p = `(${'abcdefgh'[i]})`, pic = boxes(i).concat($$(`input[name=s${i}]:checked`)).some(e => e.dataset.copy !== undefined && e.value === e.dataset.copy); if (!r || kept[i] === r) return;
+    let m = '', right = false; try { right = F.checkStep(s, r); m = right ? '' : F.unread(s, r); } catch (e) {} const unsure = pic && (it.doubt || {})[i] === r; if (!m && (!unsure || (right && each))) return; // read well, or right anyway
+    const saw = `${p} ${pic ? 'In your picture it saw' : 'You typed'} ${KT(s) && KT(s).input === 'code' ? `<pre class="rcode mine">${escapeHtml(r)}</pre>` : m ? `<b>${escapeHtml(r)}</b>` : showRaw(s, i)}`;
+    L.push([i, `<div>${saw}${/<\/pre>$/.test(saw) ? '' : '.'} ${m ? `${escapeHtml(m)} Like this it is not right.` : each ? 'With that it is not right.' : 'It is marked like this.'}</div>`]); });
+  if (!L.length) return true; const d = $('#dbt'), saw = it.saw = it.saw || {}; $('#sub').hidden = $('#rdn').hidden = true;
+  d.innerHTML = `<b>Fusion is not fully sure this is what you wrote.</b>${L.map(x => x[1]).join('')}<div class="row"><button id="fixd" type="button">Correct it</button><button id="keep" type="button" class="ghost">That is what I wrote</button></div>`;
+  $('#fixd').onclick = () => { for (const [i] of L) if (saw[i] == null) saw[i] = raws[i]; it.open = true; paintGot(it); noDoubt(); const e = boxes(L[0][0])[0] || $(`input[name=s${L[0][0]}]`); if (e) { e.focus(); if (e.select) e.select(); } };
+  $('#keep').onclick = () => { for (const [i] of L) kept[i] = raws[i]; noDoubt(); submit(); }; d.scrollIntoView({ block: 'nearest' }); return false;
+}
 function submit() {
   const raws = cur.steps.map((s, i) => readRaw(s, i));
   if (!mayGo(raws)) return;
-  raws.forEach((r, i) => notRead(i, r));
-  const stop = cur.steps.map((s, i) => { try { return KT(s) && KT(s).hold ? KT(s).hold(s, raws[i]) : ''; } catch (e) { return ''; } }).find(Boolean); if (stop && !confirm(`${stop}\n\nSubmit anyway?`)) return; // Fusion itself cannot run this: say so before it counts
+  raws.forEach((r, i) => notRead(i, r)); if (!certain(raws)) return;
+  for (const i in cur.saw || {}) if (cur.saw[i] === raws[i]) delete cur.saw[i]; else FusionHub.trouble('unread', { ...askedNow(), part: 'abcdefgh'[i], type: cur.steps[i].type, label: plain(cur.steps[i].label), typed: raws[i], answer: F.keyOf(cur.steps[i]), msg: `corrected by the student; Fusion had read: ${cur.saw[i]}` });
   const st0 = store.get(), ahead = front(st0, S.sid); if (ahead && ahead.sid === S.sid && ahead.answers.length > S.items.length) { alert('You went on with this at another device. Fusion goes on from there.'); save(h => { front(h, S.sid); }); return start(ahead.go, true); }
   const secs = Math.round((Date.now() - t0) / 1000); cur.onPaper = !!(S.phq && S.phq.has(S.items.length + 1)); S.answer(cur, raws, secs); cur.whys = cur.steps.map((x, i) => { try { return !cur.results[i] && KT(x) && KT(x).why ? KT(x).why(x, raws[i]) : ''; } catch (e) { return ''; } }); tipsOf(cur); persist();
-  save(h => { const q = front(h, S.sid); if (q && q.answers.length === S.items.length - 1) { q.answers.push(Object.assign({ fam: cur.fam, raws, secs, ph: S.phq && S.phq.has(S.items.length) ? 1 : 0, op: cur.onPaper ? 1 : 0 }, cur.twin ? { tw: 1 } : {})); q.secs = (Date.now() - S.t00) / 1000; } });
+  save(h => { const q = front(h, S.sid); if (q && q.answers.length === S.items.length - 1) { q.answers.push(Object.assign({ fam: cur.fam, raws, secs, ph: S.phq && S.phq.has(S.items.length) ? 1 : 0, op: cur.onPaper ? 1 : 0 }, cur.twin ? { tw: 1 } : {}, cur.saw && Object.keys(cur.saw).length ? { saw: cur.saw } : {})); q.secs = (Date.now() - S.t00) / 1000; } });
   sendWork(cur, S.items.length);
   if (S.feedback === 'each') return feedback(cur);
   nextQ();
@@ -4617,7 +4632,7 @@ function recordOf(sum) {
     started: startedAt, finished: new Date().toISOString(), profile: S.profile(), grade: sum.mid, lo: sum.lo, hi: sum.hi, pass: sum.pass,
     items: S.items.map(it => ({ fam: it.fam, topic: it.topic, secs: it.secs, feel: it.feel || null, ...(it.dk != null ? { dk: +it.dk.toFixed(2) } : {}), thetaAtSelect: +it.thetaAtSelect.toFixed(3),
       html: it.html, labels: it.steps.map(s => s.label), sol: it.sol,
-      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), ...(s.shown ? { shown: s.shown } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans, end: s.end, gen: s.gen, after: s.after } })) })) };
+      steps: it.steps.map((s, i) => ({ key: s.key, type: s.type, b: +s.b.toFixed(3), c: s.c, right: it.results[i], answer: it.raws[i], answerKey: F.keyOf(s), ...((it.saw || {})[i] != null ? { saw: it.saw[i] } : {}), ...((it.whys || [])[i] ? { why: it.whys[i] } : {}), ...(tipsOf(it)[i] ? { tip: it.tips[i] } : {}), ...(s.shown ? { shown: s.shown } : {}), spec: P ? Object.fromEntries(['ans', 'dp', 'tol', 'names', 'any', 'show', 'args', 'k', 'ref', 'vars'].filter(q => s[q] !== undefined).map(q => [q, s[q]])) : { G: s.G, A: s.A, dim: s.dim, lam: s.lam, ans: s.ans, end: s.end, gen: s.gen, after: s.after } })) })) };
 }
 function finish() {
   clearInterval(tick); FusionPair.off();
